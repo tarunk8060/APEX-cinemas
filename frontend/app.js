@@ -895,14 +895,17 @@ function renderSeatGrid(totalSeats, seatStatesMap) {
     const gridContainer = document.getElementById('seat-layout-grid');
     gridContainer.innerHTML = '';
 
-    // Check if IMAX: screening_format contains IMAX, screen contains IMAX, or total_seats > 120
-    const isImax = (state.selectedMovie && (
-        (state.selectedMovie.screening_format || '').toUpperCase().includes('IMAX') ||
-        (state.selectedMovie.screen_no || '').toUpperCase().includes('IMAX')
-    )) || totalSeats > 120;
+    // Rule: Seat capacity <= 100 is vertical standard layout; > 100 is IMAX-type layout
+    const isImax = totalSeats > 100;
+
+    const screenTop = document.getElementById('booking-screen-top');
+    const screenBottom = document.getElementById('booking-screen-bottom');
 
     if (isImax) {
-        // IMAX LAYOUT (matches cinema reference layout):
+        if (screenTop) screenTop.classList.add('hidden');
+        if (screenBottom) screenBottom.classList.remove('hidden');
+
+        // IMAX LAYOUT (> 100 seats, matches cinema reference layout):
         // Row A (Elite): 24 continuous seats at the top/rear of the hall
         // Rows B+: 20 seats with dual aisles (3 left - aisle - 14 center - aisle - 3 right = 24 slots)
         // Midpoint: Horizontal Walkway Aisle dividing Upper & Lower sections
@@ -986,12 +989,15 @@ function renderSeatGrid(totalSeats, seatStatesMap) {
             gridContainer.appendChild(rowDiv);
         }
     } else {
-        // NON-IMAX LAYOUT (<= 120 seats):
-        // Standard 10 columns with middle aisle between col 5 and col 6
+        if (screenTop) screenTop.classList.remove('hidden');
+        if (screenBottom) screenBottom.classList.add('hidden');
+
+        // NON-IMAX VERTICAL LAYOUT (<= 100 seats):
+        // Standard vertical arrangement with screen at front (top)
+        // Row A (Elite) at the front under the screen, followed vertically by Row B, C, D...
         const cols = 10;
         const totalRows = Math.ceil(totalSeats / cols);
 
-        // Row A at top / rear; Front row at bottom above screen
         for (let r = 0; r < totalRows; r++) {
             const letter = getRowLetter(r);
             const rowDiv = document.createElement('div');
@@ -1473,14 +1479,17 @@ function renderCancelSeatGrid(totalSeats, seatStatesMap) {
     const gridContainer = document.getElementById('cancel-seat-layout-grid');
     gridContainer.innerHTML = '';
 
-    // Check if IMAX: screening_format contains IMAX, screen contains IMAX, or total_seats > 120
-    const isImax = (state.selectedMovie && (
-        (state.selectedMovie.screening_format || '').toUpperCase().includes('IMAX') ||
-        (state.selectedMovie.screen_no || '').toUpperCase().includes('IMAX')
-    )) || totalSeats > 120;
+    // Rule: Seat capacity <= 100 is vertical standard layout; > 100 is IMAX-type layout
+    const isImax = totalSeats > 100;
+
+    const cancelScreenTop = document.getElementById('cancel-screen-top');
+    const cancelScreenBottom = document.getElementById('cancel-screen-bottom');
 
     if (isImax) {
-        // IMAX cancellation layout (matches cinema reference layout):
+        if (cancelScreenTop) cancelScreenTop.classList.add('hidden');
+        if (cancelScreenBottom) cancelScreenBottom.classList.remove('hidden');
+
+        // IMAX cancellation layout (> 100 seats, matches cinema reference layout):
         // Row A: up to 24 seats; Rows B+: 20 seats with 2 aisles (3 left - aisle - 14 center - aisle - 3 right)
         // Restricted to max Row R (18 rows max: A to R)
         const rowASeats = Math.min(24, totalSeats);
@@ -1561,7 +1570,10 @@ function renderCancelSeatGrid(totalSeats, seatStatesMap) {
             gridContainer.appendChild(rowDiv);
         }
     } else {
-        // Standard non-IMAX cancellation layout (<= 120 seats):
+        if (cancelScreenTop) cancelScreenTop.classList.remove('hidden');
+        if (cancelScreenBottom) cancelScreenBottom.classList.add('hidden');
+
+        // NON-IMAX VERTICAL LAYOUT (<= 100 seats):
         // 10 columns with middle aisle
         const cols = 10;
         const totalRows = Math.ceil(totalSeats / cols);

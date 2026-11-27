@@ -3479,3 +3479,170 @@ body.light-theme,
     color: #1e293b !important;
     border-color: #cbd5e1 !important;
 }
+
+/* -------------------------------------------------------------
+   ADMIN SEATING CAPACITY REFERENCE GUIDE
+   ------------------------------------------------------------- */
+.admin-seating-info-box {
+    margin-top: 24px;
+    padding: 18px 20px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+}
+
+.seating-info-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-primary);
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+
+.seating-info-header i {
+    color: #3b82f6;
+    font-size: 16px;
+}
+
+.seating-info-header h4 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.seating-info-sub {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 14px;
+}
+
+.seating-info-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+
+@media (max-width: 768px) {
+    .seating-info-columns {
+        grid-template-columns: 1fr;
+    }
+}
+
+.seating-info-col {
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 14px;
+}
+
+.seating-col-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+}
+
+.seating-col-badge.standard-badge {
+    background: rgba(59, 130, 246, 0.15);
+    color: #60a5fa;
+    border: 1px solid rgba(59, 130, 246, 0.3);
+}
+
+.seating-col-badge.imax-badge {
+    background: rgba(139, 92, 246, 0.15);
+    color: #a78bfa;
+    border: 1px solid rgba(139, 92, 246, 0.3);
+}
+
+.seating-col-desc {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-bottom: 10px;
+    line-height: 1.4;
+}
+
+.seating-col-numbers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.seat-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+}
+
+.seat-badge.highlight-std {
+    background: rgba(59, 130, 246, 0.2);
+    border-color: rgba(59, 130, 246, 0.5);
+    color: #93c5fd;
+    font-weight: 700;
+}
+
+.seat-badge.highlight-imax {
+    background: rgba(139, 92, 246, 0.25);
+    border-color: rgba(139, 92, 246, 0.6);
+    color: #c4b5fd;
+    font-weight: 700;
+}
+
+/* Light theme overrides for admin seating guide */
+.light-theme .admin-seating-info-box {
+    background: #edf2f7 !important;
+    border: 1px solid #d9e1ea !important;
+}
+
+.light-theme .seating-info-header {
+    color: #1e293b !important;
+}
+
+.light-theme .seating-info-sub {
+    color: #64748b !important;
+}
+
+.light-theme .seating-info-col {
+    background: #ffffff !important;
+    border: 1px solid #d9e1ea !important;
+    box-shadow: 0 1px 3px rgba(30, 41, 59, 0.04) !important;
+}
+
+.light-theme .seat-badge {
+    background: #f1f5f9 !important;
+    border-color: #d9e1ea !important;
+    color: #1e293b !important;
+}
+
+.light-theme .seating-col-badge.standard-badge {
+    background: #eff6ff !important;
+    color: #1d4ed8 !important;
+    border-color: #bfdbfe !important;
+}
+
+.light-theme .seating-col-badge.imax-badge {
+    background: #f5f3ff !important;
+    color: #6d28d9 !important;
+    border-color: #ddd6fe !important;
+}
+
+.light-theme .seat-badge.highlight-std {
+    background: #dbeafe !important;
+    border-color: #93c5fd !important;
+    color: #1e40af !important;
+}
+
+.light-theme .seat-badge.highlight-imax {
+    background: #ede9fe !important;
+    border-color: #c4b5fd !important;
+    color: #5b21b6 !important;
+}

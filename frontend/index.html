@@ -16,7 +16,7 @@
         rel="stylesheet">
     <!-- FontAwesome for cinematic iconography -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=17">
+    <link rel="stylesheet" href="style.css?v=18">
 </head>
 
 <body class="dark-theme">
@@ -238,6 +238,15 @@
                             <button type="button" class="seat-scroll-btn" onclick="scrollSeatsDirection(220)" aria-label="Scroll right">Right <i class="fa-solid fa-chevron-right"></i></button>
                         </div>
 
+                        <!-- Top Cinema Screen for Standard Screens (<= 100 seats) -->
+                        <div id="booking-screen-top" class="cinema-screen-container cinema-screen-top hidden">
+                            <div class="screen-curve-wrapper">
+                                <div class="screen-glow-beam"></div>
+                                <div class="screen-curved-bar"></div>
+                            </div>
+                            <p class="screen-label"><i class="fa-solid fa-film"></i> SCREEN THIS WAY</p>
+                        </div>
+
                         <!-- Dedicated horizontal scroll container for seat map -->
                         <div class="seat-map-scroll-container" id="seat-scroll-container">
                             <div class="seat-scroll-hint mobile-only">
@@ -247,8 +256,8 @@
                                 <!-- Loaded dynamically via app.js -->
                             </div>
 
-                            <!-- Curved Cinema Screen at Front (Facing Seats) -->
-                            <div class="cinema-screen-container cinema-screen-bottom">
+                            <!-- Curved Cinema Screen at Bottom for IMAX Screens (> 100 seats) -->
+                            <div id="booking-screen-bottom" class="cinema-screen-container cinema-screen-bottom">
                                 <div class="screen-curve-wrapper">
                                     <div class="screen-glow-beam"></div>
                                     <div class="screen-curved-bar"></div>
@@ -379,6 +388,15 @@
                             <button type="button" class="seat-scroll-btn" onclick="scrollCancelSeatsDirection(220)" aria-label="Scroll right">Right <i class="fa-solid fa-chevron-right"></i></button>
                         </div>
 
+                        <!-- Top Cinema Screen for Standard Screens (<= 100 seats) -->
+                        <div id="cancel-screen-top" class="cinema-screen-container cinema-screen-top hidden">
+                            <div class="screen-curve-wrapper">
+                                <div class="screen-glow-beam"></div>
+                                <div class="screen-curved-bar"></div>
+                            </div>
+                            <p class="screen-label"><i class="fa-solid fa-film"></i> SCREEN THIS WAY</p>
+                        </div>
+
                         <!-- Dedicated horizontal scroll container for seat map -->
                         <div class="seat-map-scroll-container" id="cancel-seat-scroll-container">
                             <div class="seat-scroll-hint mobile-only">
@@ -388,8 +406,8 @@
                                 <!-- Loaded dynamically via app.js -->
                             </div>
 
-                            <!-- Curved Cinema Screen at Front (Facing Seats) -->
-                            <div class="cinema-screen-container cinema-screen-bottom">
+                            <!-- Curved Cinema Screen at Bottom for IMAX Screens (> 100 seats) -->
+                            <div id="cancel-screen-bottom" class="cinema-screen-container cinema-screen-bottom">
                                 <div class="screen-curve-wrapper">
                                     <div class="screen-glow-beam"></div>
                                     <div class="screen-curved-bar"></div>
@@ -550,6 +568,48 @@
                         <h3 class="panel-title"><i class="fa-solid fa-list-check"></i> Manage Active Movies</h3>
                         <div id="admin-movies-list" class="admin-movies-list">
                             <!-- Loaded dynamically via app.js -->
+                        </div>
+
+                        <!-- Seating Capacity Reference Guide for Admin -->
+                        <div class="admin-seating-info-box">
+                            <div class="seating-info-header">
+                                <i class="fa-solid fa-circle-info"></i>
+                                <h4>Screen Seating Capacity Reference Guide</h4>
+                            </div>
+                            <p class="seating-info-sub">Recommended seating numbers that fill complete rows with zero gaps:</p>
+                            <div class="seating-info-columns">
+                                <div class="seating-info-col">
+                                    <div class="seating-col-badge standard-badge"><i class="fa-solid fa-tv"></i> Standard Screen (≤ 100 Seats)</div>
+                                    <p class="seating-col-desc">Vertical layout • Screen at front (top) • 10 seats/row (5 left + 5 right)</p>
+                                    <div class="seating-col-numbers">
+                                        <span class="seat-badge">50</span>
+                                        <span class="seat-badge">60</span>
+                                        <span class="seat-badge">70</span>
+                                        <span class="seat-badge">80</span>
+                                        <span class="seat-badge">90</span>
+                                        <span class="seat-badge highlight-std">100</span>
+                                    </div>
+                                </div>
+                                <div class="seating-info-col">
+                                    <div class="seating-col-badge imax-badge"><i class="fa-solid fa-film"></i> IMAX Screen (> 100 Seats)</div>
+                                    <p class="seating-col-desc">BookMyShow layout • Curved bottom screen • Row A: 24 • Rows B–R: 20/row (3-14-3)</p>
+                                    <div class="seating-col-numbers">
+                                        <span class="seat-badge">124</span>
+                                        <span class="seat-badge highlight-imax" title="Recommended Standard IMAX Capacity">144 (Standard)</span>
+                                        <span class="seat-badge">164</span>
+                                        <span class="seat-badge">184</span>
+                                        <span class="seat-badge">204</span>
+                                        <span class="seat-badge">224</span>
+                                        <span class="seat-badge">244</span>
+                                        <span class="seat-badge">264</span>
+                                        <span class="seat-badge">284</span>
+                                        <span class="seat-badge">304</span>
+                                        <span class="seat-badge">324</span>
+                                        <span class="seat-badge">344</span>
+                                        <span class="seat-badge">364 (Max Row R)</span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -724,7 +784,7 @@
         </div>
     </div>
 
-    <script src="app.js?v=17"></script>
+    <script src="app.js?v=18"></script>
 </body>
 
 </html>
