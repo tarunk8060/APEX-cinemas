@@ -3023,6 +3023,16 @@ body {
     color: #ffffff;
 }
 
+/* Prevent Chrome/Edge autofill from turning inputs white in Dark Mode */
+body:not(.light-theme) input:-webkit-autofill,
+body:not(.light-theme) input:-webkit-autofill:hover,
+body:not(.light-theme) input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px #16181f inset !important;
+    -webkit-text-fill-color: #ffffff !important;
+    caret-color: #ffffff;
+    transition: background-color 5000s ease-in-out 0s;
+}
+
 .admin-form-hint {
     display: block;
     margin-top: 6px;
@@ -3030,6 +3040,29 @@ body {
     font-weight: 600;
     color: #a855f7;
     letter-spacing: 0.3px;
+}
+
+.seat-tier-divider {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    margin: 12px 0 8px 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    user-select: none;
+}
+
+.seat-tier-divider::before,
+.seat-tier-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border-color);
 }
 
 /* -------------------------------------------------------------

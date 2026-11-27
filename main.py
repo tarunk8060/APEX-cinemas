@@ -762,16 +762,22 @@ class CreateAdminRequest(BaseModel):
 # ─────────────────────────────────────────────────────────────────
 # SEAT HELPERS
 # ─────────────────────────────────────────────────────────────────
+def is_imax_type_format(screening_format: Optional[str]) -> bool:
+    if not screening_format:
+        return False
+    fmt = str(screening_format).upper()
+    return any(k in fmt for k in ("IMAX", "4DX", "DOLBY", "P[XL]", "PXL"))
+
 def normalize_seat_capacity(seats: int, screening_format: Optional[str] = None) -> int:
     try:
         seats = int(seats)
     except (ValueError, TypeError):
         seats = 0
-    if screening_format and "IMAX" in str(screening_format).upper() and seats <= 100:
+    if is_imax_type_format(screening_format) and seats <= 100:
         seats = 144
     if seats <= 0:
         return 0
-    if seats > 100 or (screening_format and "IMAX" in str(screening_format).upper()):
+    if seats > 100 or is_imax_type_format(screening_format):
         # IMAX: Row A has 24 seats, subsequent rows B-R have 20 seats (max 364 seats)
         if seats <= 24:
             return 24

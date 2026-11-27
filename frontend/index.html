@@ -16,7 +16,7 @@
         rel="stylesheet">
     <!-- FontAwesome for cinematic iconography -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=19">
+    <link rel="stylesheet" href="style.css?v=20">
 </head>
 
 <body class="dark-theme">
@@ -525,14 +525,16 @@
                             </div>
                             <div class="form-group">
                                 <input type="number" id="admin-movie-seats"
-                                    placeholder="Total Seats Capacity (e.g. 144 for IMAX, 100 for standard)" min="10" required>
-                                <small id="admin-imax-seats-hint" class="admin-form-hint hidden"><i class="fa-solid fa-wand-magic-sparkles"></i> IMAX constant capacity: 144 seats (Row A: 24 Elite seats + 6 rows × 20 seats)</small>
+                                    placeholder="Total Seats Capacity (e.g. 144 for IMAX/4DX/Dolby, 100 or 204 for 2D/3D)" min="10" required>
+                                <small id="admin-imax-seats-hint" class="admin-form-hint hidden"><i class="fa-solid fa-wand-magic-sparkles"></i> IMAX / 4DX / Dolby / P[XL] constant capacity: 144 seats (Row A: 24 Elite + 6 rows × 20 seats)</small>
                             </div>
                             <div class="form-group">
-                                <input type="text" id="admin-movie-screen"
-                                    placeholder="Auditorium Number (e.g. AUDI 2)" required>
+                                <label class="admin-form-label" for="admin-movie-screen">Auditorium / Hall Number</label>
+                                <input type="text" id="admin-movie-screen" name="audi_hall_number"
+                                    placeholder="e.g. AUDI 1, AUDI 2, AUDI 3" autocomplete="off" required>
                             </div>
                             <div class="form-group">
+                                <label class="admin-form-label" for="admin-movie-format">Screening Format</label>
                                 <select id="admin-movie-format" class="admin-select-input" required>
                                     <option value="" disabled selected hidden>Select Screening Format</option>
                                     <option value="2D">2D</option>
@@ -583,33 +585,30 @@
                             <p class="seating-info-sub">Recommended seating numbers that fill complete rows with zero gaps:</p>
                             <div class="seating-info-columns">
                                 <div class="seating-info-col">
-                                    <div class="seating-col-badge standard-badge"><i class="fa-solid fa-tv"></i> Standard Screen (≤ 100 Seats)</div>
-                                    <p class="seating-col-desc">Vertical layout • Screen at front (top) • 10 seats/row (5 left + 5 right)</p>
+                                    <div class="seating-col-badge standard-badge"><i class="fa-solid fa-tv"></i> Normal Screens (2D, 3D, ScreenX)</div>
+                                    <p class="seating-col-desc"><strong>≤ 100 seats:</strong> Vertical 10/row (top screen). <strong>&gt; 100 seats:</strong> Wider &amp; lengthy multi-block (6-8-6) + front tier divider + bottom screen.</p>
                                     <div class="seating-col-numbers">
-                                        <span class="seat-badge">50</span>
                                         <span class="seat-badge">60</span>
-                                        <span class="seat-badge">70</span>
                                         <span class="seat-badge">80</span>
-                                        <span class="seat-badge">90</span>
                                         <span class="seat-badge highlight-std">100</span>
+                                        <span class="seat-badge">144</span>
+                                        <span class="seat-badge">204</span>
+                                        <span class="seat-badge">244</span>
+                                        <span class="seat-badge">284</span>
                                     </div>
                                 </div>
                                 <div class="seating-info-col">
-                                    <div class="seating-col-badge imax-badge"><i class="fa-solid fa-film"></i> IMAX Screen (> 100 Seats)</div>
-                                    <p class="seating-col-desc">BookMyShow layout • Curved bottom screen • Row A: 24 • Rows B–R: 20/row (3-14-3)</p>
+                                    <div class="seating-col-badge imax-badge"><i class="fa-solid fa-film"></i> IMAX / 4DX / Dolby / P[XL]</div>
+                                    <p class="seating-col-desc">IMAX wide-center layout (3-14-3) • Row A: 24 • Middle walkway • Capped at Row R (18 rows max) • Curved bottom screen</p>
                                     <div class="seating-col-numbers">
                                         <span class="seat-badge">124</span>
                                         <span class="seat-badge highlight-imax" title="Recommended Standard IMAX Capacity">144 (Standard)</span>
                                         <span class="seat-badge">164</span>
                                         <span class="seat-badge">184</span>
                                         <span class="seat-badge">204</span>
-                                        <span class="seat-badge">224</span>
                                         <span class="seat-badge">244</span>
-                                        <span class="seat-badge">264</span>
                                         <span class="seat-badge">284</span>
-                                        <span class="seat-badge">304</span>
                                         <span class="seat-badge">324</span>
-                                        <span class="seat-badge">344</span>
                                         <span class="seat-badge">364 (Max Row R)</span>
                                     </div>
                                 </div>
@@ -788,7 +787,7 @@
         </div>
     </div>
 
-    <script src="app.js?v=19"></script>
+    <script src="app.js?v=20"></script>
 </body>
 
 </html>
