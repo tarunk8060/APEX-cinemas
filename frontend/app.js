@@ -354,9 +354,15 @@ function onLoginSuccess() {
     if (savedView) {
         if (savedView === 'admin' && state.currentUser.role !== 'admin') {
             showView('catalog');
-        } else if (savedView === 'booking' || savedView === 'cancel-booking') {
-            // Safe fallback if refreshed on booking subview (since selectedMovie is in-memory)
-            showView('catalog');
+        } else if (savedView === 'booking') {
+            const savedMovieId = localStorage.getItem('selectedMovieId');
+            if (savedMovieId) {
+                startBooking(savedMovieId);
+            } else {
+                showView('catalog');
+            }
+        } else if (savedView === 'cancel-booking') {
+            showView('bookings');
         } else {
             showView(savedView);
         }
@@ -381,6 +387,8 @@ function handleLogout() {
             state.currentUser = null;
             localStorage.removeItem('currentUser');
             localStorage.removeItem('activeView');
+            localStorage.removeItem('selectedMovieId');
+            localStorage.removeItem('selectedShowtimeId');
 
             document.getElementById('app-layout').classList.add('hidden');
             document.getElementById('auth-overlay').classList.remove('hidden');
@@ -629,6 +637,7 @@ async function proceedWithBooking(movie) {
         state.selectedSeats = [];
         state.selectedShowtimeId = null;
         state.showtimes = [];
+        localStorage.setItem('selectedMovieId', movie.id);
 
         // Show Booking Page
         showView('booking');
@@ -835,6 +844,7 @@ function createSeatButton(seatNo, seatNum, bookedById, isElite = false) {
             seatBtn.setAttribute('aria-label', `Seat ${seatNo}, booked by you`);
         } else {
             seatBtn.classList.add('booked');
+            seatBtn.textContent = '✕';
             seatBtn.title = `Seat ${seatNo} (Booked)`;
             seatBtn.setAttribute('aria-label', `Seat ${seatNo}, occupied`);
             seatBtn.disabled = true;
@@ -874,23 +884,36 @@ function renderSeatGrid(totalSeats, seatStatesMap) {
     const gridContainer = document.getElementById('seat-layout-grid');
     gridContainer.innerHTML = '';
 
-    // MANDATORY IMAX RULE: total_seats > 120 is IMAX; total_seats <= 120 is non-IMAX.
-    const isImax = totalSeats > 120;
+    // Check if IMAX: screening_format contains IMAX, screen contains IMAX, or total_seats > 120
+    const isImax = (state.selectedMovie && (
+        (state.selectedMovie.screening_format || '').toUpperCase().includes('IMAX') ||
+        (state.selectedMovie.screen_no || '').toUpperCase().includes('IMAX')
+    )) || totalSeats > 120;
 
     if (isImax) {
-        // IMAX LAYOUT (> 120 seats):
-        // Row A (Elite): up to 24 seats spanning all 24 column slots
-        // Rows B+: 20 seats with aisles at columns 6, 7 and 18, 19
-        // (5 seats - 2 aisle spaces - 10 seats - 2 aisle spaces - 5 seats = 24 slots)
+        // IMAX LAYOUT (matches cinema reference layout):
+        // Row A (Elite): 24 continuous seats at the top/rear of the hall
+        // Rows B+: 20 seats with dual aisles (5 - aisle - 10 - aisle - 5 = 24 slots)
+        // Midpoint: Horizontal Walkway Aisle dividing Upper & Lower sections
+        // Bottom: Curved cinema screen facing up towards the front row
         const rowASeats = Math.min(24, totalSeats);
         const remaining = totalSeats - rowASeats;
         const remainingRows = remaining > 0 ? Math.ceil(remaining / 20) : 0;
         const totalRows = 1 + remainingRows;
 
-        // Cinema Seating Hierarchy: Screen is at front.
-        // Row G (or highest letter) is closest to screen (first row under screen).
-        // Row A (Elite / Midnight Blue) is at the back of the hall.
-        for (let r = totalRows - 1; r >= 0; r--) {
+        for (let r = 0; r < totalRows; r++) {
+            // Insert Horizontal Cross-Aisle Walkway midway between upper & lower sections
+            if (totalRows > 4 && r === Math.floor(totalRows / 2)) {
+                const walkwayDiv = document.createElement('div');
+                walkwayDiv.className = 'seat-walkway-aisle';
+                walkwayDiv.innerHTML = `
+                    <span class="walkway-line"></span>
+                    <span class="walkway-badge"><i class="fa-solid fa-person-walking"></i> WALKWAY AISLE</span>
+                    <span class="walkway-line"></span>
+                `;
+                gridContainer.appendChild(walkwayDiv);
+            }
+
             const letter = getRowLetter(r);
             const rowDiv = document.createElement('div');
             rowDiv.className = 'seat-row imax-seat-row';
@@ -902,7 +925,7 @@ function renderSeatGrid(totalSeats, seatStatesMap) {
             rowDiv.appendChild(leftLabel);
 
             if (r === 0) {
-                // ROW A (Elite): 24 seats
+                // ROW A (Elite Midnight Blue): continuous across 24 columns
                 for (let col = 1; col <= 24; col++) {
                     if (col <= rowASeats) {
                         const seatNo = `A${col}`;
@@ -915,7 +938,7 @@ function renderSeatGrid(totalSeats, seatStatesMap) {
                     }
                 }
             } else {
-                // ROWS B, C, D...: 20 seats with 2 aisles
+                // ROWS B, C, D...: 20 seats with 2 aisles (5 - aisle - 10 - aisle - 5)
                 const rowSeatsRemaining = (r === totalRows - 1)
                     ? (remaining - (r - 1) * 20)
                     : 20;
@@ -955,8 +978,8 @@ function renderSeatGrid(totalSeats, seatStatesMap) {
         const cols = 10;
         const totalRows = Math.ceil(totalSeats / cols);
 
-        // Cinema Seating Hierarchy: Highest row letter is closest to screen; Row A is at the back
-        for (let r = totalRows - 1; r >= 0; r--) {
+        // Row A at top / rear; Front row at bottom above screen
+        for (let r = 0; r < totalRows; r++) {
             const letter = getRowLetter(r);
             const rowDiv = document.createElement('div');
             rowDiv.className = 'seat-row standard-seat-row';
@@ -981,7 +1004,8 @@ function renderSeatGrid(totalSeats, seatStatesMap) {
                 const seatNum = c + 1;
                 if (seatNum <= seatsInThisRow) {
                     const seatNo = `${letter}${seatNum}`;
-                    const seatBtn = createSeatButton(seatNo, seatNum, seatStatesMap[seatNo], false);
+                    const isElite = (r === 0);
+                    const seatBtn = createSeatButton(seatNo, seatNum, seatStatesMap[seatNo], isElite);
                     rowDiv.appendChild(seatBtn);
                 } else {
                     const emptySpacer = document.createElement('div');
@@ -1419,21 +1443,33 @@ function renderCancelSeatGrid(totalSeats, seatStatesMap) {
     const gridContainer = document.getElementById('cancel-seat-layout-grid');
     gridContainer.innerHTML = '';
 
-    // MANDATORY IMAX RULE: total_seats > 120 is IMAX; total_seats <= 120 is non-IMAX.
-    const isImax = totalSeats > 120;
+    // Check if IMAX: screening_format contains IMAX, screen contains IMAX, or total_seats > 120
+    const isImax = (state.selectedMovie && (
+        (state.selectedMovie.screening_format || '').toUpperCase().includes('IMAX') ||
+        (state.selectedMovie.screen_no || '').toUpperCase().includes('IMAX')
+    )) || totalSeats > 120;
 
     if (isImax) {
-        // IMAX cancellation layout (> 120 seats):
+        // IMAX cancellation layout (matches cinema reference layout):
         // Row A: up to 24 seats; Rows B+: 20 seats with 2 aisles
         const rowASeats = Math.min(24, totalSeats);
         const remaining = totalSeats - rowASeats;
         const remainingRows = remaining > 0 ? Math.ceil(remaining / 20) : 0;
         const totalRows = 1 + remainingRows;
 
-        // Cinema Seating Hierarchy: Screen is at front.
-        // Row G (or highest letter) is closest to screen (first row under screen).
-        // Row A (Elite / Midnight Blue) is at the back of the hall.
-        for (let r = totalRows - 1; r >= 0; r--) {
+        for (let r = 0; r < totalRows; r++) {
+            // Insert Horizontal Cross-Aisle Walkway midway between upper & lower sections
+            if (totalRows > 4 && r === Math.floor(totalRows / 2)) {
+                const walkwayDiv = document.createElement('div');
+                walkwayDiv.className = 'seat-walkway-aisle';
+                walkwayDiv.innerHTML = `
+                    <span class="walkway-line"></span>
+                    <span class="walkway-badge"><i class="fa-solid fa-person-walking"></i> WALKWAY AISLE</span>
+                    <span class="walkway-line"></span>
+                `;
+                gridContainer.appendChild(walkwayDiv);
+            }
+
             const letter = getRowLetter(r);
             const rowDiv = document.createElement('div');
             rowDiv.className = 'seat-row imax-seat-row';
@@ -1498,8 +1534,7 @@ function renderCancelSeatGrid(totalSeats, seatStatesMap) {
         const cols = 10;
         const totalRows = Math.ceil(totalSeats / cols);
 
-        // Cinema Seating Hierarchy: Highest row letter is closest to screen; Row A is at the back
-        for (let r = totalRows - 1; r >= 0; r--) {
+        for (let r = 0; r < totalRows; r++) {
             const letter = getRowLetter(r);
             const rowDiv = document.createElement('div');
             rowDiv.className = 'seat-row standard-seat-row';
@@ -1524,7 +1559,8 @@ function renderCancelSeatGrid(totalSeats, seatStatesMap) {
                 const seatNum = c + 1;
                 if (seatNum <= seatsInThisRow) {
                     const seatNo = `${letter}${seatNum}`;
-                    const seatBtn = createCancelSeatButton(seatNo, seatNum, seatStatesMap[seatNo], false);
+                    const isElite = (r === 0);
+                    const seatBtn = createCancelSeatButton(seatNo, seatNum, seatStatesMap[seatNo], isElite);
                     rowDiv.appendChild(seatBtn);
                 } else {
                     const emptySpacer = document.createElement('div');
@@ -1566,6 +1602,7 @@ function createCancelSeatButton(seatNo, seatNum, stateVal, isElite = false) {
         seatBtn.onclick = () => selectSeatForCancellation(seatNo, seatBtn);
     } else if (stateVal === 'others_booked') {
         seatBtn.classList.add('booked');
+        seatBtn.textContent = '✕';
         seatBtn.style.opacity = '0.35';
         seatBtn.disabled = true;
         seatBtn.title = `Seat ${seatNo} (Reserved by someone else)`;
@@ -1956,6 +1993,11 @@ function editMovie(movieId) {
     document.getElementById('admin-movie-image').value = movie.image_url || '';
     document.getElementById('admin-movie-rating').value = movie.age_rating || 'U';
 
+    const formatSelect = document.getElementById('admin-movie-format');
+    if (formatSelect) {
+        formatSelect.dispatchEvent(new Event('change'));
+    }
+
     const formTitle = document.getElementById('admin-movie-form-title');
     if (formTitle) formTitle.innerHTML = `<i class="fa-solid fa-pen-to-square"></i> Edit Movie: ${escapeHTML(movie.name)}`;
 
@@ -2005,7 +2047,7 @@ async function handleNewMovieSubmit(e) {
     const langInput = document.getElementById('admin-movie-lang').value.trim();
     const durationInput = document.getElementById('admin-movie-duration').value.trim() || '2h 30m';
     const priceInput = parseInt(document.getElementById('admin-movie-price').value);
-    const seatsInput = parseInt(document.getElementById('admin-movie-seats').value);
+    let seatsInput = parseInt(document.getElementById('admin-movie-seats').value);
     const screenInput = document.getElementById('admin-movie-screen').value.trim();
     const formatInput = document.getElementById('admin-movie-format').value || '2D';
     const imageInput = document.getElementById('admin-movie-image').value.trim() || null;
@@ -2015,6 +2057,13 @@ async function handleNewMovieSubmit(e) {
     if (!formatInput) {
         showToast('Please select a Screening Format (e.g. 2D, 3D, IMAX, IMAX 3D, Dolby Cinema, 4DX, ScreenX, P[XL])', 'error');
         return;
+    }
+
+    // Check if IMAX: give constant 144 capacity if input is <= 120 or empty
+    if (formatInput.toUpperCase().includes('IMAX') || screenInput.toUpperCase().includes('IMAX')) {
+        if (!seatsInput || seatsInput <= 120) {
+            seatsInput = 144;
+        }
     }
 
     const payload = {
@@ -2155,13 +2204,38 @@ function enableSeatMapDragScroll(containerId) {
     });
 }
 
+function initAdminFormatCapacityHelper() {
+    const formatSelect = document.getElementById('admin-movie-format');
+    const seatsInput = document.getElementById('admin-movie-seats');
+    const hint = document.getElementById('admin-imax-seats-hint');
+
+    if (!formatSelect || !seatsInput) return;
+
+    formatSelect.addEventListener('change', () => {
+        const val = (formatSelect.value || '').toUpperCase();
+        if (val.includes('IMAX')) {
+            if (!seatsInput.value || parseInt(seatsInput.value) <= 120) {
+                seatsInput.value = '144'; // Constant IMAX capacity
+            }
+            if (hint) hint.classList.remove('hidden');
+        } else {
+            if (hint) hint.classList.add('hidden');
+        }
+    });
+
+    seatsInput.addEventListener('input', () => {
+        const val = (formatSelect.value || '').toUpperCase();
+        if (val.includes('IMAX') && hint) {
+            hint.classList.remove('hidden');
+        }
+    });
+}
+
 // Global page load trigger
-// NOTE: Do NOT call loadCatalog() here — the user must log in first.
-// The catalog is loaded by onLoginSuccess() -> showView('catalog').
 window.onload = () => {
-    // Clear user session so it asks for login every time the link is opened
-    localStorage.removeItem('currentUser');
-    localStorage.removeItem('activeView');
+    // Restore preferred theme (dark by default or user choice)
+    const savedTheme = localStorage.getItem('preferredTheme') || 'dark';
+    changeTheme(savedTheme);
 
     // Initialize Auto Carousel (automatic transitions every 3.5s, no dots or arrows)
     initAutoCarousel();
@@ -2169,6 +2243,24 @@ window.onload = () => {
     // Enable smooth drag-scrolling on seat containers
     enableSeatMapDragScroll('seat-scroll-container');
     enableSeatMapDragScroll('cancel-seat-scroll-container');
+
+    // Attach IMAX format auto-capacity helper on Admin movie creation form
+    initAdminFormatCapacityHelper();
+
+    // Session Persistence: stay logged in on refresh and stay on the same view!
+    const savedUserStr = localStorage.getItem('currentUser');
+    if (savedUserStr) {
+        try {
+            state.currentUser = JSON.parse(savedUserStr);
+            onLoginSuccess();
+        } catch (err) {
+            console.error('Session parse failed:', err);
+            localStorage.removeItem('currentUser');
+            document.getElementById('auth-overlay').classList.remove('hidden');
+        }
+    } else {
+        document.getElementById('auth-overlay').classList.remove('hidden');
+    }
 };
 
 // -------------------------------------------------------------

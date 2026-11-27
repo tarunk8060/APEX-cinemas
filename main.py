@@ -762,14 +762,16 @@ class CreateAdminRequest(BaseModel):
 # ─────────────────────────────────────────────────────────────────
 # SEAT HELPERS
 # ─────────────────────────────────────────────────────────────────
-def normalize_seat_capacity(seats: int) -> int:
+def normalize_seat_capacity(seats: int, screening_format: Optional[str] = None) -> int:
     try:
         seats = int(seats)
     except (ValueError, TypeError):
-        return 0
+        seats = 0
+    if screening_format and "IMAX" in str(screening_format).upper() and seats <= 120:
+        seats = 144
     if seats <= 0:
         return 0
-    if seats > 120:
+    if seats > 120 or (screening_format and "IMAX" in str(screening_format).upper()):
         # IMAX: Row A has 24 seats, subsequent rows have 20 seats
         if seats <= 24:
             return 24
@@ -981,9 +983,9 @@ def add_movie(movie: MovieCreate, db=Depends(get_db)):
         raise HTTPException(status_code=400, detail=f"Movie with ID {movie.id} already exists")
 
     try:
-        seats_capacity = normalize_seat_capacity(movie.seats_available)
         movie_duration = (movie.duration or "2h 30m").strip()
         movie_format = (movie.screening_format or "2D").strip()
+        seats_capacity = normalize_seat_capacity(movie.seats_available, movie_format)
         cursor.execute(
             f"INSERT INTO movies(id, name, genre, language, price, seats_available, screen_no, image_url, age_rating, duration, screening_format) "
             f"VALUES ({PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH})",
@@ -1033,12 +1035,12 @@ def update_movie(movie_id: str, movie_update: MovieUpdate, db=Depends(get_db)):
     new_genre = movie_update.genre if movie_update.genre is not None else current["genre"]
     new_lang = movie_update.language if movie_update.language is not None else current["language"]
     new_price = movie_update.price if movie_update.price is not None else current["price"]
-    new_seats = normalize_seat_capacity(movie_update.seats_available) if movie_update.seats_available is not None else current["seats_available"]
+    new_format = movie_update.screening_format if movie_update.screening_format is not None else current.get("screening_format", "2D")
+    new_seats = normalize_seat_capacity(movie_update.seats_available, new_format) if movie_update.seats_available is not None else current["seats_available"]
     new_screen = movie_update.screen_no if movie_update.screen_no is not None else current["screen_no"]
     new_image = movie_update.image_url if movie_update.image_url is not None else current["image_url"]
     new_rating = movie_update.age_rating if movie_update.age_rating is not None else current.get("age_rating", "U")
     new_duration = movie_update.duration if movie_update.duration is not None else current.get("duration", "2h 30m")
-    new_format = movie_update.screening_format if movie_update.screening_format is not None else current.get("screening_format", "2D")
 
     try:
         cursor.execute(

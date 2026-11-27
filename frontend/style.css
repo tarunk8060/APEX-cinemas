@@ -38,20 +38,20 @@
 
 /* Light Theme overrides if toggled */
 .light-theme {
-    --bg-dark: #f0f2f5;
-    --bg-card: rgba(255, 255, 255, 0.92);
+    --bg-dark: #f8fafc;
+    --bg-card: #ffffff;
     --bg-sidebar: #ffffff;
-    --border-color: rgba(0, 0, 0, 0.12);
-    --text-primary: #111418;
-    --text-secondary: #57606a;
-    --box-shadow-card: 0 8px 32px 0 rgba(0, 0, 0, 0.08);
+    --border-color: rgba(15, 23, 42, 0.08);
+    --text-primary: #0f172a;
+    --text-secondary: #64748b;
+    --box-shadow-card: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
     --bg-top-nav: rgba(255, 255, 255, 0.98);
-    --top-nav-btn-bg: rgba(0, 0, 0, 0.06);
-    --top-nav-btn-color: #111418;
-    --top-nav-brand-color: #111418;
+    --top-nav-btn-bg: #f1f5f9;
+    --top-nav-btn-color: #0f172a;
+    --top-nav-brand-color: #0f172a;
 
     /* Seat Colors for Light theme */
-    --seat-available: #cfd6df;
+    --seat-available: #ffffff;
 }
 
 .cent {
@@ -879,11 +879,17 @@ body {
     flex-direction: column;
     align-items: center;
     position: relative;
+    width: 90%;
+    max-width: 720px;
+}
+
+.cinema-screen-container.cinema-screen-bottom {
+    margin: 22px auto 8px auto;
 }
 
 .screen-curve-wrapper {
     position: relative;
-    width: 86%;
+    width: 92%;
     max-width: 680px;
     height: 32px;
     overflow: hidden;
@@ -895,7 +901,7 @@ body {
     left: 4%;
     right: 4%;
     height: 100%;
-    background: radial-gradient(ellipse at 50% 0%, rgba(0, 176, 255, 0.4) 0%, rgba(0, 176, 255, 0.08) 55%, transparent 80%);
+    background: radial-gradient(ellipse at 50% 0%, rgba(139, 92, 246, 0.45) 0%, rgba(139, 92, 246, 0.08) 55%, transparent 80%);
     filter: blur(4px);
     pointer-events: none;
 }
@@ -903,9 +909,9 @@ body {
 .screen-curved-bar {
     width: 100%;
     height: 22px;
-    border-top: 4px solid var(--tech-blue);
+    border-top: 4px solid #8b5cf6;
     border-radius: 50% / 14px;
-    box-shadow: 0 4px 18px rgba(0, 176, 255, 0.6), 0 1px 4px rgba(255, 255, 255, 0.8) inset;
+    box-shadow: 0 4px 20px rgba(139, 92, 246, 0.6), 0 1px 4px rgba(255, 255, 255, 0.8) inset;
 }
 
 .screen-label {
@@ -922,7 +928,7 @@ body {
 }
 
 .screen-label i {
-    color: var(--tech-blue);
+    color: #8b5cf6;
     font-size: 12px;
 }
 
@@ -2929,4 +2935,375 @@ body {
     align-items: center;
     justify-content: space-between;
     margin-bottom: 8px;
+}
+
+/* -------------------------------------------------------------
+   HORIZONTAL CROSS-AISLE WALKWAY DIVIDER
+   ------------------------------------------------------------- */
+.seat-walkway-aisle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    width: 100%;
+    margin: 14px 0;
+    padding: 6px 0;
+    user-select: none;
+}
+
+.walkway-line {
+    flex: 1;
+    height: 1px;
+    background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.15) 0, rgba(255, 255, 255, 0.15) 6px, transparent 6px, transparent 12px);
+}
+
+.walkway-badge {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    padding: 3px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+}
+
+/* Admin Form Select Styling */
+.admin-select-input {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 14px 16px;
+    color: var(--text-primary);
+    font-size: 14px;
+    outline: none;
+    transition: var(--transition-smooth);
+}
+
+.admin-select-input option {
+    background-color: #1a1a1a;
+    color: #ffffff;
+}
+
+.admin-form-hint {
+    display: block;
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #a855f7;
+    letter-spacing: 0.3px;
+}
+
+/* -------------------------------------------------------------
+   COMPREHENSIVE MODERN LIGHT THEME ENHANCEMENTS
+   ------------------------------------------------------------- */
+.light-theme {
+    background-color: #f8fafc !important;
+    color: #0f172a !important;
+}
+
+/* Auth Card & Tabs in Light Theme */
+.light-theme .auth-card {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 20px 45px -10px rgba(15, 23, 42, 0.12) !important;
+}
+
+.light-theme .auth-header h2 {
+    color: #0f172a !important;
+}
+
+.light-theme .auth-tabs {
+    background: #f1f5f9 !important;
+    border: 1px solid #e2e8f0 !important;
+}
+
+.light-theme .auth-tab-btn {
+    color: #64748b !important;
+}
+
+.light-theme .auth-tab-btn.active {
+    background: #ffffff !important;
+    color: var(--cinema-red) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06) !important;
+}
+
+.light-theme .auth-switch-text {
+    color: #64748b !important;
+}
+
+.light-theme .auth-switch-text a {
+    color: var(--cinema-red) !important;
+    font-weight: 700;
+}
+
+/* Inputs & Form Controls in Light Theme */
+.light-theme input,
+.light-theme select,
+.light-theme textarea,
+.light-theme .form-group input,
+.light-theme .form-group select,
+.light-theme .admin-select-input {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #0f172a !important;
+}
+
+.light-theme input:focus,
+.light-theme select:focus,
+.light-theme .admin-select-input:focus {
+    background: #ffffff !important;
+    border-color: var(--cinema-red) !important;
+    box-shadow: 0 0 0 3px rgba(229, 9, 20, 0.12) !important;
+}
+
+.light-theme input::placeholder {
+    color: #94a3b8 !important;
+}
+
+.light-theme .admin-select-input option {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+}
+
+/* Movie Cards in Light Theme */
+.light-theme .movie-card {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06) !important;
+}
+
+.light-theme .movie-card:hover {
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.12) !important;
+    transform: translateY(-6px);
+}
+
+.light-theme .movie-card-header .movie-title {
+    color: #0f172a !important;
+}
+
+.light-theme .movie-genre-chip {
+    background: #f1f5f9 !important;
+    color: #334155 !important;
+    border: 1px solid #e2e8f0 !important;
+}
+
+.light-theme .movie-info-grid .info-cell {
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 8px !important;
+    padding: 6px 10px !important;
+}
+
+.light-theme .info-label {
+    color: #64748b !important;
+}
+
+.light-theme .info-value {
+    color: #0f172a !important;
+}
+
+.light-theme .highlight-screen {
+    color: #0284c7 !important;
+    font-weight: 700 !important;
+}
+
+.light-theme .price-tag {
+    color: #16a34a !important;
+    font-weight: 800 !important;
+}
+
+/* Cinema Seating in Light Theme */
+.light-theme .seat {
+    background-color: #ffffff !important;
+    border: 1.5px solid #cbd5e1 !important;
+    color: #0f172a !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.light-theme .seat:hover:not(.booked) {
+    background-color: #f0f9ff !important;
+    border-color: #0284c7 !important;
+    color: #0284c7 !important;
+}
+
+.light-theme .seat.selected {
+    background-color: #10b981 !important;
+    border-color: #059669 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.4) !important;
+}
+
+.light-theme .seat.booked {
+    background-color: #f1f5f9 !important;
+    border-color: #e2e8f0 !important;
+    color: #94a3b8 !important;
+}
+
+.light-theme .seat.elite-seat {
+    background-color: #0f172a !important; /* MacBook Air Midnight Blue */
+    border-color: #1e293b !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.3) !important;
+}
+
+.light-theme .seat.your-booking {
+    background-color: #0284c7 !important;
+    border-color: #0369a1 !important;
+    color: #ffffff !important;
+}
+
+.light-theme .row-label {
+    color: #475569 !important;
+    font-weight: 800 !important;
+}
+
+.light-theme .walkway-line {
+    background: repeating-linear-gradient(90deg, rgba(15, 23, 42, 0.15) 0, rgba(15, 23, 42, 0.15) 6px, transparent 6px, transparent 12px) !important;
+}
+
+.light-theme .walkway-badge {
+    color: #64748b !important;
+    background: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+}
+
+.light-theme .screen-curved-bar {
+    border-top: 4px solid #8b5cf6 !important;
+    box-shadow: 0 4px 18px rgba(139, 92, 246, 0.35) !important;
+}
+
+.light-theme .screen-label {
+    color: #475569 !important;
+}
+
+/* Panels, Modals, Showtimes & Receipts in Light Theme */
+.light-theme .glass-panel,
+.light-theme .seat-selector-panel,
+.light-theme .booking-summary-panel,
+.light-theme .admin-panel-card {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05) !important;
+}
+
+.light-theme .booking-header {
+    border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.light-theme .booking-movie-title {
+    color: #0f172a !important;
+}
+
+.light-theme .booking-back-btn,
+.light-theme .seat-scroll-btn {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #0f172a !important;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05) !important;
+}
+
+.light-theme .booking-back-btn:hover,
+.light-theme .seat-scroll-btn:hover {
+    background: var(--cinema-red) !important;
+    color: #ffffff !important;
+    border-color: var(--cinema-red) !important;
+}
+
+.light-theme .showtime-title {
+    color: #0f172a !important;
+}
+
+.light-theme .showtime-btn {
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #0f172a !important;
+}
+
+.light-theme .showtime-btn:hover {
+    border-color: var(--cinema-red) !important;
+    background: #fff1f2 !important;
+}
+
+.light-theme .showtime-btn.active {
+    background: var(--cinema-red) !important;
+    border-color: var(--cinema-red) !important;
+    color: #ffffff !important;
+}
+
+.light-theme .legend-panel {
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    color: #334155 !important;
+}
+
+.light-theme .summary-movie-title {
+    color: #0f172a !important;
+}
+
+.light-theme .summary-row {
+    color: #0f172a !important;
+}
+
+.light-theme .summary-label {
+    color: #64748b !important;
+}
+
+.light-theme .summary-total {
+    border-top: 2px solid #e2e8f0 !important;
+    color: #0f172a !important;
+}
+
+.light-theme .summary-total .total-amount {
+    color: #16a34a !important;
+}
+
+.light-theme .receipt-card {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    color: #0f172a !important;
+    box-shadow: 0 8px 30px rgba(15, 23, 42, 0.08) !important;
+}
+
+.light-theme .receipt-movie {
+    color: #0f172a !important;
+}
+
+.light-theme .receipt-item .receipt-val {
+    color: #0f172a !important;
+}
+
+.light-theme .receipt-total {
+    border-top: 2px dashed #cbd5e1 !important;
+    color: #0f172a !important;
+}
+
+.light-theme .admin-movie-row {
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    color: #0f172a !important;
+}
+
+.light-theme .admin-movie-name {
+    color: #0f172a !important;
+}
+
+.light-theme .modal-container {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    color: #0f172a !important;
+    box-shadow: 0 25px 60px rgba(15, 23, 42, 0.2) !important;
+}
+
+.light-theme .modal-title {
+    color: #0f172a !important;
+}
+
+.light-theme .modal-desc {
+    color: #475569 !important;
 }
