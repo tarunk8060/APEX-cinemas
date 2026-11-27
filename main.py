@@ -799,7 +799,7 @@ def get_seat_names(seat_count: int) -> List[str]:
         
         remaining = seat_count - row_a_seats
         r = 1
-        while remaining > 0:
+        while remaining > 0 and r < 18:
             if r < len(rows):
                 row_letter = rows[r]
             else:

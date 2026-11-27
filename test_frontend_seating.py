@@ -49,7 +49,7 @@ def simulate_frontend_render_seat_grid(total_seats):
         row_a_seats = min(24, total_seats)
         remaining = total_seats - row_a_seats
         remaining_rows = (remaining + 19) // 20 if remaining > 0 else 0
-        total_rows = 1 + remaining_rows
+        total_rows = min(1 + remaining_rows, 18)
 
         # Cinema Hierarchy: Screen at top; Row G (highest) in front, Row A at back
         for r in range(total_rows - 1, -1, -1):
@@ -62,8 +62,8 @@ def simulate_frontend_render_seat_grid(total_seats):
                 row_seats_remaining = (remaining - (r - 1) * 20) if (r == total_rows - 1) else 20
                 seat_counter = 0
                 for col in range(1, 25):
-                    if col in (6, 7, 18, 19):
-                        pass # Aisle spacer
+                    if col in (4, 5, 20, 21):
+                        pass # Aisle spacer (3 left - aisle - 14 center - aisle - 3 right)
                     else:
                         seat_counter += 1
                         if seat_counter <= row_seats_remaining:

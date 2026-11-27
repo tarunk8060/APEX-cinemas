@@ -36,19 +36,19 @@
     --top-nav-brand-color: #ffffff;
 }
 
-/* Light Theme overrides if toggled */
+/* Light Theme: Soft Slate / Premium Cinema UI aesthetic */
 .light-theme {
-    --bg-dark: #f8fafc;
-    --bg-card: #ffffff;
-    --bg-sidebar: #ffffff;
-    --border-color: rgba(15, 23, 42, 0.08);
-    --text-primary: #0f172a;
+    --bg-dark: #f1f3f6;
+    --bg-card: #fafafc;
+    --bg-sidebar: #f8f9fb;
+    --border-color: #d9e1ea;
+    --text-primary: #1e293b;
     --text-secondary: #64748b;
-    --box-shadow-card: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
-    --bg-top-nav: rgba(255, 255, 255, 0.98);
-    --top-nav-btn-bg: #f1f5f9;
-    --top-nav-btn-color: #0f172a;
-    --top-nav-brand-color: #0f172a;
+    --box-shadow-card: 0 4px 14px rgba(30, 41, 59, 0.05), 0 1px 3px rgba(30, 41, 59, 0.04);
+    --bg-top-nav: #f8f9fb;
+    --top-nav-btn-bg: #eef2f6;
+    --top-nav-btn-color: #1e293b;
+    --top-nav-brand-color: #1e293b;
 
     /* Seat Colors for Light theme */
     --seat-available: #ffffff;
@@ -546,34 +546,51 @@ body {
     color: #ffffff;
 }
 
-.theme-switcher {
+/* Sidebar Actions Row & Compact Theme Toggle Icon Button */
+.sidebar-actions-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    font-size: 11px;
-    color: var(--text-secondary);
+    gap: 8px;
+    width: 100%;
 }
 
-.theme-switcher select {
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    color: var(--text-primary);
-    border-radius: 6px;
-    padding: 4px 8px;
-    font-size: 12px;
-    font-weight: 600;
-    outline: none;
+.sidebar-actions-row .btn-logout {
+    flex: 1;
+    margin: 0;
+}
+
+.theme-toggle-icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #f59e0b;
+    font-size: 15px;
     cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    flex-shrink: 0;
 }
 
-.theme-switcher select option {
-    background-color: #1a1a1e;
-    color: #ffffff;
+.theme-toggle-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.25);
+    transform: rotate(15deg);
 }
 
-.light-theme .theme-switcher select option {
-    background-color: #ffffff;
-    color: #111418;
+.light-theme .theme-toggle-icon-btn {
+    background: #edf2f7 !important;
+    border: 1px solid #d9e1ea !important;
+    color: #475569 !important;
+}
+
+.light-theme .theme-toggle-icon-btn:hover {
+    background: #e2e8f0 !important;
+    color: #1e293b !important;
+    border-color: #cbd5e1 !important;
 }
 
 /* Main content display pane */
@@ -3000,27 +3017,111 @@ body {
 }
 
 /* -------------------------------------------------------------
-   COMPREHENSIVE MODERN LIGHT THEME ENHANCEMENTS
+   SOFT SLATE / PREMIUM CINEMA UI — LIGHT THEME SPECIFICATION
    ------------------------------------------------------------- */
+body.light-theme,
 .light-theme {
-    background-color: #f8fafc !important;
-    color: #0f172a !important;
+    background-color: #f1f3f6 !important;
+    color: #1e293b !important;
 }
 
-/* Auth Card & Tabs in Light Theme */
+.light-theme .app-layout,
+.light-theme .main-content-area,
+.light-theme .main-content {
+    background-color: #f1f3f6 !important;
+    color: #1e293b !important;
+}
+
+/* Sidebar & Navigation */
+.light-theme .sidebar-nav,
+.light-theme .sidebar,
+.light-theme #sidebar-nav,
+.light-theme #app-sidebar {
+    background: #f8f9fb !important;
+    border-right: 1px solid #d9e1ea !important;
+    box-shadow: 4px 0 20px rgba(30, 41, 59, 0.04) !important;
+}
+
+.light-theme .sidebar-brand h1,
+.light-theme .brand-text {
+    color: #1e293b !important;
+}
+
+.light-theme .sidebar-close-btn {
+    background: #eef2f6 !important;
+    color: #1e293b !important;
+    border: 1px solid #d9e1ea !important;
+}
+
+.light-theme .nav-item {
+    color: #475569 !important;
+}
+
+.light-theme .nav-item:hover {
+    background: #edf2f7 !important;
+    color: #1e293b !important;
+}
+
+.light-theme .nav-item.active {
+    background: rgba(229, 9, 20, 0.08) !important;
+    color: var(--cinema-red) !important;
+    border-left: 3px solid var(--cinema-red) !important;
+    font-weight: 700 !important;
+}
+
+.light-theme .user-session-card {
+    background: #edf2f7 !important;
+    border: 1px solid #d9e1ea !important;
+    color: #1e293b !important;
+}
+
+.light-theme .session-name {
+    color: #1e293b !important;
+    font-weight: 700 !important;
+}
+
+.light-theme .session-role {
+    color: #64748b !important;
+}
+
+/* Top Navbar */
+.light-theme .top-navbar {
+    background: #f8f9fb !important;
+    border-bottom: 1px solid #d9e1ea !important;
+    box-shadow: 0 2px 10px rgba(30, 41, 59, 0.04) !important;
+}
+
+.light-theme .top-navbar .user-badge {
+    background: #edf2f7 !important;
+    border: 1px solid #d9e1ea !important;
+    color: #1e293b !important;
+}
+
+.light-theme .mobile-menu-toggle-btn {
+    background: #edf2f7 !important;
+    border: 1px solid #d9e1ea !important;
+    color: #1e293b !important;
+}
+
+/* Auth Card & Tabs */
 .light-theme .auth-card {
-    background: #ffffff !important;
-    border: 1px solid #e2e8f0 !important;
-    box-shadow: 0 20px 45px -10px rgba(15, 23, 42, 0.12) !important;
+    background: #fafafc !important;
+    border: 1px solid #d9e1ea !important;
+    box-shadow: 0 20px 45px -10px rgba(30, 41, 59, 0.12) !important;
 }
 
 .light-theme .auth-header h2 {
-    color: #0f172a !important;
+    color: #1e293b !important;
+}
+
+.light-theme .auth-header p,
+.light-theme .auth-subtitle {
+    color: #64748b !important;
 }
 
 .light-theme .auth-tabs {
-    background: #f1f5f9 !important;
-    border: 1px solid #e2e8f0 !important;
+    background: #edf2f7 !important;
+    border: 1px solid #d9e1ea !important;
 }
 
 .light-theme .auth-tab-btn {
@@ -3028,9 +3129,9 @@ body {
 }
 
 .light-theme .auth-tab-btn.active {
-    background: #ffffff !important;
+    background: #fafafc !important;
     color: var(--cinema-red) !important;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06) !important;
+    box-shadow: 0 2px 8px rgba(30, 41, 59, 0.06) !important;
 }
 
 .light-theme .auth-switch-text {
@@ -3042,7 +3143,7 @@ body {
     font-weight: 700;
 }
 
-/* Inputs & Form Controls in Light Theme */
+/* Inputs & Form Controls */
 .light-theme input,
 .light-theme select,
 .light-theme textarea,
@@ -3050,8 +3151,8 @@ body {
 .light-theme .form-group select,
 .light-theme .admin-select-input {
     background: #ffffff !important;
-    border: 1px solid #cbd5e1 !important;
-    color: #0f172a !important;
+    border: 1px solid #d9e1ea !important;
+    color: #1e293b !important;
 }
 
 .light-theme input:focus,
@@ -3068,34 +3169,35 @@ body {
 
 .light-theme .admin-select-input option {
     background-color: #ffffff !important;
-    color: #0f172a !important;
+    color: #1e293b !important;
 }
 
-/* Movie Cards in Light Theme */
+/* Movie Cards */
 .light-theme .movie-card {
-    background: #ffffff !important;
-    border: 1px solid #e2e8f0 !important;
-    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06) !important;
+    background: #fafafc !important;
+    border: 1px solid #d9e1ea !important;
+    box-shadow: 0 4px 14px rgba(30, 41, 59, 0.05), 0 1px 3px rgba(30, 41, 59, 0.04) !important;
 }
 
 .light-theme .movie-card:hover {
-    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.12) !important;
-    transform: translateY(-6px);
+    box-shadow: 0 16px 36px rgba(30, 41, 59, 0.1) !important;
+    transform: translateY(-4px);
+    border-color: #cbd5e1 !important;
 }
 
 .light-theme .movie-card-header .movie-title {
-    color: #0f172a !important;
+    color: #1e293b !important;
 }
 
 .light-theme .movie-genre-chip {
-    background: #f1f5f9 !important;
+    background: #edf2f7 !important;
     color: #334155 !important;
-    border: 1px solid #e2e8f0 !important;
+    border: 1px solid #d9e1ea !important;
 }
 
 .light-theme .movie-info-grid .info-cell {
-    background: #f8fafc !important;
-    border: 1px solid #e2e8f0 !important;
+    background: #f1f3f6 !important;
+    border: 1px solid #d9e1ea !important;
     border-radius: 8px !important;
     padding: 6px 10px !important;
 }
@@ -3105,7 +3207,7 @@ body {
 }
 
 .light-theme .info-value {
-    color: #0f172a !important;
+    color: #1e293b !important;
 }
 
 .light-theme .highlight-screen {
@@ -3118,38 +3220,63 @@ body {
     font-weight: 800 !important;
 }
 
-/* Cinema Seating in Light Theme */
-.light-theme .seat {
-    background-color: #ffffff !important;
-    border: 1.5px solid #cbd5e1 !important;
-    color: #0f172a !important;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+/* -------------------------------------------------------------
+   SEAT SELECTION PAGE — SOFT SLATE / PREMIUM CINEMA UI
+   ------------------------------------------------------------- */
+.light-theme .seat-selector-panel {
+    background: #fafafc !important;
+    border: 1px solid #d9e1ea !important;
+    box-shadow: 0 4px 14px rgba(30, 41, 59, 0.05) !important;
 }
 
-.light-theme .seat:hover:not(.booked) {
-    background-color: #f0f9ff !important;
-    border-color: #0284c7 !important;
-    color: #0284c7 !important;
+.light-theme .seat-map-scroll-container {
+    background: #edf2f7 !important;
+    border: 1px solid #d9e1ea !important;
+    border-radius: 16px !important;
+    padding: 24px 16px !important;
+    box-shadow: inset 0 2px 6px rgba(30, 41, 59, 0.04) !important;
+}
+
+/* Seat States Distinction */
+.light-theme .seat {
+    background-color: #ffffff !important;
+    border: 1.5px solid #d9e1ea !important;
+    color: #1e293b !important;
+    box-shadow: 0 1px 3px rgba(30, 41, 59, 0.05);
+    border-radius: 6px !important;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+.light-theme .seat:hover:not(.booked):not([disabled]) {
+    background-color: #fff1f2 !important;
+    border-color: var(--cinema-red) !important;
+    color: var(--cinema-red) !important;
+    transform: translateY(-2px);
+    box-shadow: 0 3px 8px rgba(229, 9, 20, 0.2) !important;
 }
 
 .light-theme .seat.selected {
-    background-color: #10b981 !important;
-    border-color: #059669 !important;
+    background-color: var(--cinema-red) !important;
+    border-color: var(--cinema-red) !important;
     color: #ffffff !important;
-    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.4) !important;
+    font-weight: 700 !important;
+    box-shadow: 0 3px 12px rgba(229, 9, 20, 0.35) !important;
 }
 
 .light-theme .seat.booked {
-    background-color: #f1f5f9 !important;
-    border-color: #e2e8f0 !important;
+    background-color: #e2e8f0 !important;
+    border-color: #cbd5e1 !important;
     color: #94a3b8 !important;
+    opacity: 0.8 !important;
+    cursor: not-allowed !important;
 }
 
-.light-theme .seat.elite-seat {
-    background-color: #0f172a !important; /* MacBook Air Midnight Blue */
+.light-theme .seat.elite-seat,
+.light-theme .seat.seat-elite {
+    background-color: #0f172a !important; /* Midnight Blue */
     border-color: #1e293b !important;
     color: #ffffff !important;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.3) !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25) !important;
 }
 
 .light-theme .seat.your-booking {
@@ -3159,53 +3286,92 @@ body {
 }
 
 .light-theme .row-label {
-    color: #475569 !important;
+    color: #64748b !important;
     font-weight: 800 !important;
 }
 
 .light-theme .walkway-line {
-    background: repeating-linear-gradient(90deg, rgba(15, 23, 42, 0.15) 0, rgba(15, 23, 42, 0.15) 6px, transparent 6px, transparent 12px) !important;
+    background: repeating-linear-gradient(90deg, rgba(30, 41, 59, 0.15) 0, rgba(30, 41, 59, 0.15) 6px, transparent 6px, transparent 12px) !important;
 }
 
 .light-theme .walkway-badge {
     color: #64748b !important;
-    background: #f1f5f9 !important;
-    border-color: #cbd5e1 !important;
+    background: #edf2f7 !important;
+    border-color: #d9e1ea !important;
 }
 
 .light-theme .screen-curved-bar {
     border-top: 4px solid #8b5cf6 !important;
-    box-shadow: 0 4px 18px rgba(139, 92, 246, 0.35) !important;
+    box-shadow: 0 4px 18px rgba(139, 92, 246, 0.3) !important;
 }
 
 .light-theme .screen-label {
-    color: #475569 !important;
+    color: #64748b !important;
 }
 
-/* Panels, Modals, Showtimes & Receipts in Light Theme */
-.light-theme .glass-panel,
-.light-theme .seat-selector-panel,
-.light-theme .booking-summary-panel,
-.light-theme .admin-panel-card {
+/* Showtime Buttons — Modern Rounded Design */
+.light-theme .showtime-selector-container {
+    background: #f1f3f6 !important;
+    border: 1px solid #d9e1ea !important;
+    border-radius: 12px !important;
+    padding: 14px 18px !important;
+}
+
+.light-theme .showtime-title {
+    color: #1e293b !important;
+}
+
+.light-theme .showtime-btn {
     background: #ffffff !important;
-    border: 1px solid #e2e8f0 !important;
-    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05) !important;
+    border: 1px solid #d9e1ea !important;
+    color: #334155 !important;
+    border-radius: 20px !important;
+    padding: 8px 18px !important;
+    font-weight: 600 !important;
+    box-shadow: 0 1px 3px rgba(30, 41, 59, 0.04) !important;
+    transition: all 0.2s ease !important;
+}
+
+.light-theme .showtime-btn:hover {
+    border-color: var(--cinema-red) !important;
+    background: #fff1f2 !important;
+    color: var(--cinema-red) !important;
+}
+
+.light-theme .showtime-btn.active {
+    background: var(--cinema-red) !important;
+    border-color: var(--cinema-red) !important;
+    color: #ffffff !important;
+    box-shadow: 0 3px 12px rgba(229, 9, 20, 0.3) !important;
+}
+
+/* Floating Booking Summary Panel */
+.light-theme .checkout-summary-panel,
+.light-theme .booking-summary-panel {
+    background: #fafafc !important;
+    border: 1px solid #d9e1ea !important;
+    border-radius: 16px !important;
+    box-shadow: 0 10px 28px -4px rgba(30, 41, 59, 0.07), 0 2px 6px rgba(30, 41, 59, 0.04) !important;
+}
+
+.light-theme .panel-title {
+    color: #1e293b !important;
 }
 
 .light-theme .booking-header {
-    border-bottom: 1px solid #e2e8f0 !important;
+    border-bottom: 1px solid #d9e1ea !important;
 }
 
 .light-theme .booking-movie-title {
-    color: #0f172a !important;
+    color: #1e293b !important;
 }
 
 .light-theme .booking-back-btn,
 .light-theme .seat-scroll-btn {
     background: #ffffff !important;
-    border: 1px solid #cbd5e1 !important;
-    color: #0f172a !important;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05) !important;
+    border: 1px solid #d9e1ea !important;
+    color: #1e293b !important;
+    box-shadow: 0 1px 3px rgba(30, 41, 59, 0.04) !important;
 }
 
 .light-theme .booking-back-btn:hover,
@@ -3215,95 +3381,101 @@ body {
     border-color: var(--cinema-red) !important;
 }
 
-.light-theme .showtime-title {
-    color: #0f172a !important;
-}
-
-.light-theme .showtime-btn {
-    background: #f8fafc !important;
-    border: 1px solid #cbd5e1 !important;
-    color: #0f172a !important;
-}
-
-.light-theme .showtime-btn:hover {
-    border-color: var(--cinema-red) !important;
-    background: #fff1f2 !important;
-}
-
-.light-theme .showtime-btn.active {
-    background: var(--cinema-red) !important;
-    border-color: var(--cinema-red) !important;
-    color: #ffffff !important;
-}
-
 .light-theme .legend-panel {
-    background: #f8fafc !important;
-    border: 1px solid #e2e8f0 !important;
-    color: #334155 !important;
+    background: #edf2f7 !important;
+    border: 1px solid #d9e1ea !important;
+    color: #475569 !important;
+    border-radius: 10px !important;
 }
 
-.light-theme .summary-movie-title {
-    color: #0f172a !important;
-}
-
-.light-theme .summary-row {
-    color: #0f172a !important;
-}
-
+.light-theme .receipt-row .label,
 .light-theme .summary-label {
     color: #64748b !important;
 }
 
-.light-theme .summary-total {
-    border-top: 2px solid #e2e8f0 !important;
-    color: #0f172a !important;
+.light-theme .receipt-row .value,
+.light-theme .summary-row {
+    color: #1e293b !important;
 }
 
-.light-theme .summary-total .total-amount {
-    color: #16a34a !important;
+.light-theme .divider {
+    background: #e2e8f0 !important;
 }
 
-.light-theme .receipt-card {
-    background: #ffffff !important;
-    border: 1px solid #e2e8f0 !important;
-    color: #0f172a !important;
-    box-shadow: 0 8px 30px rgba(15, 23, 42, 0.08) !important;
-}
-
-.light-theme .receipt-movie {
-    color: #0f172a !important;
-}
-
-.light-theme .receipt-item .receipt-val {
-    color: #0f172a !important;
-}
-
-.light-theme .receipt-total {
-    border-top: 2px dashed #cbd5e1 !important;
-    color: #0f172a !important;
-}
-
-.light-theme .admin-movie-row {
-    background: #f8fafc !important;
-    border: 1px solid #e2e8f0 !important;
-    color: #0f172a !important;
-}
-
-.light-theme .admin-movie-name {
-    color: #0f172a !important;
-}
-
+/* Modals & Dialogs */
+.light-theme .modal-card,
 .light-theme .modal-container {
-    background: #ffffff !important;
-    border: 1px solid #e2e8f0 !important;
-    color: #0f172a !important;
-    box-shadow: 0 25px 60px rgba(15, 23, 42, 0.2) !important;
+    background: #fafafc !important;
+    border: 1px solid #d9e1ea !important;
+    color: #1e293b !important;
+    box-shadow: 0 25px 60px -10px rgba(30, 41, 59, 0.18) !important;
+    border-radius: 16px !important;
 }
 
 .light-theme .modal-title {
-    color: #0f172a !important;
+    color: #1e293b !important;
 }
 
+.light-theme .modal-subtitle,
 .light-theme .modal-desc {
-    color: #475569 !important;
+    color: #64748b !important;
+}
+
+.light-theme .modal-details-grid {
+    background: #f1f3f6 !important;
+    border: 1px solid #d9e1ea !important;
+    border-radius: 10px !important;
+}
+
+.light-theme .detail-row .detail-label {
+    color: #64748b !important;
+}
+
+.light-theme .detail-row .detail-value {
+    color: #1e293b !important;
+}
+
+/* My Bookings Ticket Cards */
+.light-theme .booking-ticket-card {
+    background: #fafafc !important;
+    border: 1px solid #d9e1ea !important;
+    box-shadow: 0 4px 14px rgba(30, 41, 59, 0.05) !important;
+}
+
+.light-theme .ticket-movie-title {
+    color: #1e293b !important;
+}
+
+.light-theme .ticket-language {
+    color: #64748b !important;
+}
+
+/* Admin Console */
+.light-theme .glass-panel,
+.light-theme .admin-panel-card {
+    background: #fafafc !important;
+    border: 1px solid #d9e1ea !important;
+    box-shadow: 0 4px 14px rgba(30, 41, 59, 0.05) !important;
+}
+
+.light-theme .admin-movie-row {
+    background: #f1f3f6 !important;
+    border: 1px solid #d9e1ea !important;
+    color: #1e293b !important;
+}
+
+.light-theme .admin-movie-name {
+    color: #1e293b !important;
+}
+
+.light-theme .btn-secondary {
+    background: #ffffff !important;
+    border: 1px solid #d9e1ea !important;
+    color: #1e293b !important;
+}
+
+.light-theme .btn-secondary:hover {
+    background: #edf2f7 !important;
+    color: #1e293b !important;
+    border-color: #cbd5e1 !important;
 }

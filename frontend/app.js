@@ -165,14 +165,25 @@ function changeTheme(themeName) {
     } else {
         document.body.className = 'dark-theme';
     }
-    const themeSelect = document.getElementById('theme-selector');
-    if (themeSelect) themeSelect.value = themeName;
     const mobileThemeIcon = document.getElementById('mobile-theme-icon');
     if (mobileThemeIcon) {
+        mobileThemeIcon.className = themeName === 'light' ? 'fa-solid fa-moon' : 'fa-solid fa-sun';
+    }
+    const sidebarThemeIcon = document.getElementById('sidebar-theme-icon');
+    const sidebarThemeBtn = document.getElementById('sidebar-theme-toggle-btn');
+    if (sidebarThemeIcon) {
         if (themeName === 'light') {
-            mobileThemeIcon.className = 'fa-solid fa-moon';
+            sidebarThemeIcon.className = 'fa-solid fa-moon';
+            if (sidebarThemeBtn) {
+                sidebarThemeBtn.title = 'Switch to Dark Mode';
+                sidebarThemeBtn.setAttribute('aria-label', 'Switch to Dark Mode');
+            }
         } else {
-            mobileThemeIcon.className = 'fa-solid fa-sun';
+            sidebarThemeIcon.className = 'fa-solid fa-sun';
+            if (sidebarThemeBtn) {
+                sidebarThemeBtn.title = 'Switch to Light Mode';
+                sidebarThemeBtn.setAttribute('aria-label', 'Switch to Light Mode');
+            }
         }
     }
     localStorage.setItem('preferredTheme', themeName);
@@ -893,13 +904,15 @@ function renderSeatGrid(totalSeats, seatStatesMap) {
     if (isImax) {
         // IMAX LAYOUT (matches cinema reference layout):
         // Row A (Elite): 24 continuous seats at the top/rear of the hall
-        // Rows B+: 20 seats with dual aisles (5 - aisle - 10 - aisle - 5 = 24 slots)
+        // Rows B+: 20 seats with dual aisles (3 left - aisle - 14 center - aisle - 3 right = 24 slots)
         // Midpoint: Horizontal Walkway Aisle dividing Upper & Lower sections
         // Bottom: Curved cinema screen facing up towards the front row
+        // Always restricted to max Row R (18 rows max: A to R)
         const rowASeats = Math.min(24, totalSeats);
         const remaining = totalSeats - rowASeats;
         const remainingRows = remaining > 0 ? Math.ceil(remaining / 20) : 0;
-        const totalRows = 1 + remainingRows;
+        const maxImaxRows = 18; // Row R (A is row 0 ... R is row 17)
+        const totalRows = Math.min(1 + remainingRows, maxImaxRows);
 
         for (let r = 0; r < totalRows; r++) {
             // Insert Horizontal Cross-Aisle Walkway midway between upper & lower sections
@@ -938,14 +951,14 @@ function renderSeatGrid(totalSeats, seatStatesMap) {
                     }
                 }
             } else {
-                // ROWS B, C, D...: 20 seats with 2 aisles (5 - aisle - 10 - aisle - 5)
+                // ROWS B, C, D...: 20 seats with 2 aisles (3 left - aisle - 14 center - aisle - 3 right)
                 const rowSeatsRemaining = (r === totalRows - 1)
                     ? (remaining - (r - 1) * 20)
                     : 20;
 
                 let seatCounter = 0;
                 for (let col = 1; col <= 24; col++) {
-                    if (col === 6 || col === 7 || col === 18 || col === 19) {
+                    if (col === 4 || col === 5 || col === 20 || col === 21) {
                         const aisleSpacer = document.createElement('div');
                         aisleSpacer.className = 'seat-aisle-spacer';
                         rowDiv.appendChild(aisleSpacer);
@@ -1122,8 +1135,25 @@ function handleConfirmBooking() {
                         seats: state.selectedSeats
                     })
                 });
-                showToast('Seats reserved successfully! Enjoy your show.', 'success');
-                showView('bookings');
+                // Display prominent Booking Confirmed Card modal instead of bottom toast
+                showModal({
+                    type: 'success',
+                    icon: 'fa-circle-check',
+                    title: 'Booking Confirmed!',
+                    subtitle: `Your tickets for ${movie.name} have been reserved successfully.`,
+                    details: [
+                        { label: 'Movie', value: movie.name },
+                        { label: 'Format & Screen', value: `${movie.screening_format || '2D'} • ${movie.screen_no}` },
+                        { label: 'Showtime', value: `${dateStr} | ${timeStr}` },
+                        { label: 'Seats Reserved', value: seatsStr, highlight: true },
+                        { label: 'Total Paid', value: `₹${price}`, highlight: true }
+                    ],
+                    confirmLabel: 'View in My Bookings',
+                    confirmIcon: 'fa-ticket',
+                    onConfirm: () => {
+                        showView('bookings');
+                    }
+                });
             } catch (err) {
                 showToast('Booking failed: ' + err.message, 'error');
                 if (selectedSt) {
@@ -1451,11 +1481,13 @@ function renderCancelSeatGrid(totalSeats, seatStatesMap) {
 
     if (isImax) {
         // IMAX cancellation layout (matches cinema reference layout):
-        // Row A: up to 24 seats; Rows B+: 20 seats with 2 aisles
+        // Row A: up to 24 seats; Rows B+: 20 seats with 2 aisles (3 left - aisle - 14 center - aisle - 3 right)
+        // Restricted to max Row R (18 rows max: A to R)
         const rowASeats = Math.min(24, totalSeats);
         const remaining = totalSeats - rowASeats;
         const remainingRows = remaining > 0 ? Math.ceil(remaining / 20) : 0;
-        const totalRows = 1 + remainingRows;
+        const maxImaxRows = 18; // Row R (A=0 ... R=17)
+        const totalRows = Math.min(1 + remainingRows, maxImaxRows);
 
         for (let r = 0; r < totalRows; r++) {
             // Insert Horizontal Cross-Aisle Walkway midway between upper & lower sections
@@ -1494,14 +1526,14 @@ function renderCancelSeatGrid(totalSeats, seatStatesMap) {
                     }
                 }
             } else {
-                // Rows B, C, D...: 20 seats with 2 aisles
+                // Rows B, C, D...: 20 seats with 2 aisles (3 left - aisle - 14 center - aisle - 3 right)
                 const rowSeatsRemaining = (r === totalRows - 1)
                     ? (remaining - (r - 1) * 20)
                     : 20;
 
                 let seatCounter = 0;
                 for (let col = 1; col <= 24; col++) {
-                    if (col === 6 || col === 7 || col === 18 || col === 19) {
+                    if (col === 4 || col === 5 || col === 20 || col === 21) {
                         const aisleSpacer = document.createElement('div');
                         aisleSpacer.className = 'seat-aisle-spacer';
                         rowDiv.appendChild(aisleSpacer);
@@ -1717,8 +1749,23 @@ function handleConfirmCancellation() {
                     }
                 });
 
-                showToast(`Cancelled successfully! Total refund of ₹${totalRefundVal} processed after ₹${totalDeductionVal} deduction.`, 'success');
-                showView('bookings');
+                // Show Cancellation Confirmation Card modal instead of bottom toast
+                showModal({
+                    type: 'info',
+                    icon: 'fa-circle-check',
+                    title: 'Cancellation Confirmed',
+                    subtitle: 'Your ticket cancellation has been processed successfully.',
+                    details: [
+                        { label: 'Cancelled Seats', value: seatsStr },
+                        { label: 'Total Refund', value: `₹${totalRefundVal}`, highlight: true },
+                        { label: 'Cancellation Fee', value: `₹${totalDeductionVal} (₹40/seat)` }
+                    ],
+                    confirmLabel: 'Back to My Bookings',
+                    confirmIcon: 'fa-ticket',
+                    onConfirm: () => {
+                        showView('bookings');
+                    }
+                });
             } catch (err) {
                 showToast('Cancellation failed: ' + err.message, 'error');
                 startCancellation(state.cancelShowtimeId, state.userBookedSeatsForCancel);
