@@ -36,35 +36,39 @@ def check(name, condition, detail=""):
 # 1. IMAX VS NON-IMAX SEATING THRESHOLD TESTS
 # ─────────────────────────────────────────────────────────────────
 print("\n[SECTION 1] MANDATORY IMAX SEATING THRESHOLD TESTS")
-print("Rule: total_seats > 120 -> IMAX layout | total_seats <= 120 -> non-IMAX layout")
+print("Rule: total_seats > 100 -> IMAX layout (capped at Row R = 364) | total_seats <= 100 -> non-IMAX vertical layout")
 
 cases = [
+    (60, 60, False, "6 rows x 10 seats"),
     (80, 80, False, "8 rows x 10 seats"),
-    (100, 100, False, "10 rows x 10 seats"),
-    (112, 120, False, "112 normalized to 120 (12 full rows x 10 seats)"),
-    (120, 120, False, "12 rows x 10 seats (A1-L10)"),
-    (121, 124, True, "121 normalized to 124 (Row A: 24, Rows B-F: 20 each)"),
+    (100, 100, False, "10 rows x 10 seats (A1-J10)"),
+    (110, 124, True, "110 normalized to 124 (Row A: 24, Rows B-F: 20 each)"),
+    (120, 124, True, "120 normalized to 124 (Row A: 24, Rows B-F: 20 each)"),
     (140, 144, True, "140 normalized to 144 (Row A: 24, Rows B-G: 20 each)"),
     (150, 164, True, "150 normalized to 164 (Row A: 24, Rows B-H: 20 each)"),
-    (200, 204, True, "200 normalized to 204 (Row A: 24, Rows B-J: 20 each)")
+    (200, 204, True, "200 normalized to 204 (Row A: 24, Rows B-J: 20 each)"),
+    (444, 364, True, "444 capped at Row R = 364 (Row A: 24, Rows B-R: 20 each)")
 ]
 
 for count, expected_normalized, expected_imax, note in cases:
     seats = main.get_seat_names(count)
-    is_imax = count > 120
+    is_imax = count > 100
     
     check(f"Threshold {count} seats layout detection", is_imax == expected_imax, f"Is IMAX: {is_imax}")
     check(f"Threshold {count} auto-fills complete rows", len(seats) == expected_normalized, f"{len(seats)} seats generated (expected {expected_normalized})")
     check(f"Threshold {count} unique seats (no duplicates)", len(set(seats)) == expected_normalized)
 
 # Boundary checks
-seats_120 = main.get_seat_names(120)
-check("120 seats ends at L10", seats_120[-1] == "L10", f"End: {seats_120[-1]}")
-check("120 seats row A has exactly 10 seats (A1-A10)", "A10" in seats_120 and "A11" not in seats_120)
+seats_100 = main.get_seat_names(100)
+check("100 seats ends at J10", seats_100[-1] == "J10", f"End: {seats_100[-1]}")
+check("100 seats row A has exactly 10 seats (A1-A10)", "A10" in seats_100 and "A11" not in seats_100)
 
 seats_140 = main.get_seat_names(140)
 check("140 seats normalized to 144 ends at G20", seats_140[-1] == "G20", f"End: {seats_140[-1]}")
 check("140 seats row A has 24 seats (A1-A24)", "A24" in seats_140 and "A25" not in seats_140)
+
+seats_444 = main.get_seat_names(444)
+check("444 seats capped at Row R (R20)", seats_444[-1] == "R20", f"End: {seats_444[-1]}")
 
 # ─────────────────────────────────────────────────────────────────
 # 2. DATABASE & MOVIE CATALOG TESTS

@@ -23,13 +23,15 @@ def get_row_letter(r):
 def get_normalized_total_seats(total_seats):
     if total_seats <= 0:
         return 0
-    if total_seats > 120:
+    if total_seats > 100:
         if total_seats <= 24:
             return 24
+        if total_seats >= 364:
+            return 364
         rem = (total_seats - 24) % 20
         if rem == 0:
             return total_seats
-        return total_seats + (20 - rem)
+        return min(364, total_seats + (20 - rem))
     else:
         rem = total_seats % 10
         if rem == 0:
@@ -43,7 +45,7 @@ def simulate_frontend_render_seat_grid(total_seats):
     """
     total_seats = get_normalized_total_seats(total_seats)
     generated_seats = []
-    is_imax = total_seats > 120
+    is_imax = total_seats > 100
 
     if is_imax:
         row_a_seats = min(24, total_seats)
@@ -51,8 +53,8 @@ def simulate_frontend_render_seat_grid(total_seats):
         remaining_rows = (remaining + 19) // 20 if remaining > 0 else 0
         total_rows = min(1 + remaining_rows, 18)
 
-        # Cinema Hierarchy: Screen at top; Row G (highest) in front, Row A at back
-        for r in range(total_rows - 1, -1, -1):
+        # Row A (Elite) at top/rear, highest row at bottom facing curved bottom screen
+        for r in range(total_rows):
             letter = get_row_letter(r)
             if r == 0:
                 for col in range(1, 25):
@@ -71,7 +73,7 @@ def simulate_frontend_render_seat_grid(total_seats):
     else:
         cols = 10
         total_rows = (total_seats + cols - 1) // cols
-        for r in range(total_rows - 1, -1, -1):
+        for r in range(total_rows):
             letter = get_row_letter(r)
             seats_in_this_row = (total_seats - r * cols) if (r == total_rows - 1) else cols
             for c in range(cols):
@@ -81,14 +83,14 @@ def simulate_frontend_render_seat_grid(total_seats):
 
     return generated_seats
 
-test_capacities = [80, 100, 112, 120, 121, 140, 150, 200]
+test_capacities = [60, 80, 100, 110, 120, 140, 150, 200, 444]
 all_ok = True
 
 for cap in test_capacities:
     expected = main.get_seat_names(cap)
     frontend = simulate_frontend_render_seat_grid(cap)
     
-    is_imax = cap > 120
+    is_imax = cap > 100
     layout_name = "IMAX" if is_imax else "non-IMAX"
     
     norm_cap = get_normalized_total_seats(cap)
@@ -96,14 +98,14 @@ for cap in test_capacities:
     set_matches = (set(frontend) == set(expected))
     no_duplicates = len(set(frontend)) == norm_cap
     
-    # Verify cinema hierarchy: highest row is first (closest to screen); Row A is at the back
-    row_order_correct = frontend[-1].startswith("A")
+    # Row A is rendered first (at top) in both IMAX (rear elite row) & Standard (front under top screen)
+    row_order_correct = frontend[0].startswith("A")
 
     status = "PASS" if (count_matches and set_matches and no_duplicates and row_order_correct) else "FAIL"
     if status == "FAIL":
         all_ok = False
         
-    print(f"[{status}] Input Cap {cap:3d} -> Normalized Full Rows: {norm_cap:3d} ({layout_name:8s}) -> Count: {len(frontend)} | Sets Match: {set_matches} | Row A at back: {row_order_correct}")
+    print(f"[{status}] Input Cap {cap:3d} -> Normalized Full Rows: {norm_cap:3d} ({layout_name:8s}) -> Count: {len(frontend)} | Sets Match: {set_matches} | Row A top: {row_order_correct}")
     if not set_matches:
         diff_missing = set(expected) - set(frontend)
         diff_extra = set(frontend) - set(expected)

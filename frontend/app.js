@@ -45,17 +45,25 @@ function showToast(message, type = 'info') {
 // UNIVERSAL MODAL ENGINE
 // -------------------------------------------------------------
 let _modalAction = null;
+let _modalCloseAction = null;
 
 /**
- * showModal({ type, icon, title, subtitle, details, confirmLabel, confirmIcon, onConfirm })
+ * showModal({ type, icon, title, subtitle, details, confirmLabel, confirmIcon, hideCancel, onConfirm, onClose })
  * type: 'success' | 'danger' | 'warning' | 'info'
  * details: array of { label, value, highlight? }
  */
 function showModal({ type = 'info', icon = 'fa-circle-question', title = 'Are you sure?',
     subtitle = '', details = [], confirmLabel = 'Confirm',
-    confirmIcon = 'fa-check', onConfirm }) {
+    confirmIcon = 'fa-check', hideCancel = false, onConfirm, onClose }) {
 
     _modalAction = onConfirm;
+    _modalCloseAction = onClose || null;
+
+    // Set card type class for themed accent styling
+    const card = document.getElementById('modal-card');
+    if (card) {
+        card.className = `modal-card glass-card type-${type}`;
+    }
 
     // Set icon badge
     const badge = document.getElementById('modal-icon-badge');
@@ -74,6 +82,16 @@ function showModal({ type = 'info', icon = 'fa-circle-question', title = 'Are yo
             <span class="detail-value${d.highlight ? ' highlight' : ''}">${d.value}</span>
         </div>`).join('');
 
+    // Show or hide Cancel button (hidden on post-action result cards)
+    const cancelBtn = document.getElementById('modal-cancel-btn');
+    if (cancelBtn) {
+        if (hideCancel) {
+            cancelBtn.classList.add('hidden');
+        } else {
+            cancelBtn.classList.remove('hidden');
+        }
+    }
+
     // Style confirm button
     const confirmBtn = document.getElementById('modal-confirm-btn');
     confirmBtn.className = `btn modal-btn type-${type}`;
@@ -85,13 +103,18 @@ function showModal({ type = 'info', icon = 'fa-circle-question', title = 'Are yo
 }
 
 function closeConfirmModal() {
+    const closeAction = _modalCloseAction;
     _modalAction = null;
+    _modalCloseAction = null;
     document.getElementById('confirm-modal-overlay').classList.add('hidden');
+    if (typeof closeAction === 'function') closeAction();
 }
 
 function runModalAction() {
     const action = _modalAction;
-    closeConfirmModal();
+    _modalAction = null;
+    _modalCloseAction = null;
+    document.getElementById('confirm-modal-overlay').classList.add('hidden');
     if (typeof action === 'function') action();
 }
 
@@ -875,15 +898,16 @@ function createSeatButton(seatNo, seatNum, bookedById, isElite = false) {
 function getNormalizedTotalSeats(totalSeats) {
     totalSeats = parseInt(totalSeats, 10) || 0;
     if (totalSeats <= 0) return 0;
-    if (totalSeats > 120) {
-        // IMAX layout: Row A (24 seats), subsequent rows (20 seats each)
+    if (totalSeats > 100) {
+        // IMAX layout: Row A (24 seats), subsequent rows B-R (20 seats each), max 364 seats
         if (totalSeats <= 24) return 24;
+        if (totalSeats >= 364) return 364;
         const remaining = totalSeats - 24;
         const rem = remaining % 20;
         if (rem === 0) return totalSeats;
-        return totalSeats + (20 - rem);
+        return Math.min(364, totalSeats + (20 - rem));
     } else {
-        // Non-IMAX layout: 10 seats per row
+        // Non-IMAX layout (<= 100 seats): 10 seats per row
         const rem = totalSeats % 10;
         if (rem === 0) return totalSeats;
         return totalSeats + (10 - rem);
@@ -1141,7 +1165,14 @@ function handleConfirmBooking() {
                         seats: state.selectedSeats
                     })
                 });
-                // Display prominent Booking Confirmed Card modal instead of bottom toast
+                // Clear selected seats immediately so they cannot be re-submitted or left selected
+                state.selectedSeats = [];
+                updateReceiptDisplay();
+                if (selectedSt) {
+                    await selectShowtime(state.selectedShowtimeId);
+                }
+
+                // Display prominent Booking Confirmed Card modal (no Cancel button)
                 showModal({
                     type: 'success',
                     icon: 'fa-circle-check',
@@ -1156,7 +1187,11 @@ function handleConfirmBooking() {
                     ],
                     confirmLabel: 'View in My Bookings',
                     confirmIcon: 'fa-ticket',
+                    hideCancel: true,
                     onConfirm: () => {
+                        showView('bookings');
+                    },
+                    onClose: () => {
                         showView('bookings');
                     }
                 });
@@ -1761,9 +1796,31 @@ function handleConfirmCancellation() {
                     }
                 });
 
-                // Show Cancellation Confirmation Card modal instead of bottom toast
+                // Clear cancelled seats immediately so they cannot be re-cancelled
+                const cancelledSet = new Set(state.seatsSelectedForCancel);
+                state.userBookedSeatsForCancel = state.userBookedSeatsForCancel.filter(s => !cancelledSet.has(s));
+                state.seatsSelectedForCancel = [];
+                updateCancellationDisplay();
+                if (state.userBookedSeatsForCancel.length > 0 && state.cancelShowtimeId) {
+                    const seatData = await apiRequest(`/showtimes/${state.cancelShowtimeId}/seats`);
+                    const cancelSeatMap = {};
+                    for (const seatNo in seatData.seats) {
+                        if (seatData.seats[seatNo]) {
+                            cancelSeatMap[seatNo] = state.userBookedSeatsForCancel.includes(seatNo) ? 'user_booked' : 'others_booked';
+                        } else {
+                            cancelSeatMap[seatNo] = null;
+                        }
+                    }
+                    const cancelMovie = state.movies.find(m => m.id === seatData.movie_id);
+                    if (cancelMovie) {
+                        state.selectedMovie = cancelMovie;
+                        renderCancelSeatGrid(cancelMovie.seats_available, cancelSeatMap);
+                    }
+                }
+
+                // Show Red Cancellation Confirmation Card modal (no Cancel button)
                 showModal({
-                    type: 'info',
+                    type: 'danger',
                     icon: 'fa-circle-check',
                     title: 'Cancellation Confirmed',
                     subtitle: 'Your ticket cancellation has been processed successfully.',
@@ -1774,7 +1831,11 @@ function handleConfirmCancellation() {
                     ],
                     confirmLabel: 'Back to My Bookings',
                     confirmIcon: 'fa-ticket',
+                    hideCancel: true,
                     onConfirm: () => {
+                        showView('bookings');
+                    },
+                    onClose: () => {
                         showView('bookings');
                     }
                 });
@@ -2118,9 +2179,9 @@ async function handleNewMovieSubmit(e) {
         return;
     }
 
-    // Check if IMAX: give constant 144 capacity if input is <= 120 or empty
+    // Check if IMAX: give constant 144 capacity if input is <= 100 or empty
     if (formatInput.toUpperCase().includes('IMAX') || screenInput.toUpperCase().includes('IMAX')) {
-        if (!seatsInput || seatsInput <= 120) {
+        if (!seatsInput || seatsInput <= 100) {
             seatsInput = 144;
         }
     }
@@ -2273,7 +2334,7 @@ function initAdminFormatCapacityHelper() {
     formatSelect.addEventListener('change', () => {
         const val = (formatSelect.value || '').toUpperCase();
         if (val.includes('IMAX')) {
-            if (!seatsInput.value || parseInt(seatsInput.value) <= 120) {
+            if (!seatsInput.value || parseInt(seatsInput.value) <= 100) {
                 seatsInput.value = '144'; // Constant IMAX capacity
             }
             if (hint) hint.classList.remove('hidden');

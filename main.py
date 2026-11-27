@@ -767,31 +767,62 @@ def normalize_seat_capacity(seats: int, screening_format: Optional[str] = None) 
         seats = int(seats)
     except (ValueError, TypeError):
         seats = 0
-    if screening_format and "IMAX" in str(screening_format).upper() and seats <= 120:
+    if screening_format and "IMAX" in str(screening_format).upper() and seats <= 100:
         seats = 144
     if seats <= 0:
         return 0
-    if seats > 120 or (screening_format and "IMAX" in str(screening_format).upper()):
-        # IMAX: Row A has 24 seats, subsequent rows have 20 seats
+    if seats > 100 or (screening_format and "IMAX" in str(screening_format).upper()):
+        # IMAX: Row A has 24 seats, subsequent rows B-R have 20 seats (max 364 seats)
         if seats <= 24:
             return 24
+        if seats >= 364:
+            return 364
         rem = (seats - 24) % 20
         if rem == 0:
             return seats
-        return seats + (20 - rem)
+        return min(364, seats + (20 - rem))
     else:
-        # Non-IMAX: 10 seats per row
+        # Non-IMAX (<= 100): 10 seats per row
         rem = seats % 10
         if rem == 0:
             return seats
         return seats + (10 - rem)
 
+def sync_existing_movie_capacities():
+    """Normalize existing movies in DB so all existing screens follow the <= 100 / > 100 Row-R rules."""
+    db_gen = get_db()
+    db = next(db_gen)
+    try:
+        cursor = get_cursor(db)
+        cursor.execute("SELECT id, seats_available, screening_format FROM movies")
+        rows = cursor.fetchall()
+        updated = False
+        for row in rows:
+            mid = row["id"] if isinstance(row, dict) else row[0]
+            curr_seats = row["seats_available"] if isinstance(row, dict) else row[1]
+            fmt = row["screening_format"] if isinstance(row, dict) else row[2]
+            norm_seats = normalize_seat_capacity(curr_seats, fmt)
+            if norm_seats != curr_seats:
+                cursor.execute(f"UPDATE movies SET seats_available = {PH} WHERE id = {PH}", (norm_seats, mid))
+                updated = True
+        if updated:
+            db.commit()
+    except Exception as e:
+        print(f"sync_existing_movie_capacities error: {e}")
+    finally:
+        try:
+            next(db_gen)
+        except StopIteration:
+            pass
+
+sync_existing_movie_capacities()
+
 def get_seat_names(seat_count: int) -> List[str]:
     seat_count = normalize_seat_capacity(seat_count)
     rows = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     seats = []
-    if seat_count > 120:
-        # Special layout for screens with > 120 seats:
+    if seat_count > 100:
+        # Special layout for screens with > 100 seats (IMAX, capped at Row R = 364):
         # Row A (Elite): 24 seats
         row_a_seats = min(seat_count, 24)
         for c in range(row_a_seats):

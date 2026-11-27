@@ -16,7 +16,7 @@
         rel="stylesheet">
     <!-- FontAwesome for cinematic iconography -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=18">
+    <link rel="stylesheet" href="style.css?v=19">
 </head>
 
 <body class="dark-theme">
@@ -238,31 +238,33 @@
                             <button type="button" class="seat-scroll-btn" onclick="scrollSeatsDirection(220)" aria-label="Scroll right">Right <i class="fa-solid fa-chevron-right"></i></button>
                         </div>
 
-                        <!-- Top Cinema Screen for Standard Screens (<= 100 seats) -->
-                        <div id="booking-screen-top" class="cinema-screen-container cinema-screen-top hidden">
-                            <div class="screen-curve-wrapper">
-                                <div class="screen-glow-beam"></div>
-                                <div class="screen-curved-bar"></div>
-                            </div>
-                            <p class="screen-label"><i class="fa-solid fa-film"></i> SCREEN THIS WAY</p>
-                        </div>
-
                         <!-- Dedicated horizontal scroll container for seat map -->
                         <div class="seat-map-scroll-container" id="seat-scroll-container">
                             <div class="seat-scroll-hint mobile-only">
                                 <i class="fa-solid fa-arrows-left-right"></i> Scroll sideways to view all seats
                             </div>
-                            <div id="seat-layout-grid" class="seat-layout-grid">
-                                <!-- Loaded dynamically via app.js -->
-                            </div>
-
-                            <!-- Curved Cinema Screen at Bottom for IMAX Screens (> 100 seats) -->
-                            <div id="booking-screen-bottom" class="cinema-screen-container cinema-screen-bottom">
-                                <div class="screen-curve-wrapper">
-                                    <div class="screen-glow-beam"></div>
-                                    <div class="screen-curved-bar"></div>
+                            <div class="seat-map-stage">
+                                <!-- Top Cinema Screen for Standard Screens (<= 100 seats) -->
+                                <div id="booking-screen-top" class="cinema-screen-container cinema-screen-top hidden">
+                                    <div class="screen-curve-wrapper">
+                                        <div class="screen-glow-beam"></div>
+                                        <div class="screen-curved-bar"></div>
+                                    </div>
+                                    <p class="screen-label"><i class="fa-solid fa-film"></i> SCREEN THIS WAY</p>
                                 </div>
-                                <p class="screen-label"><i class="fa-solid fa-film"></i> SCREEN THIS WAY</p>
+
+                                <div id="seat-layout-grid" class="seat-layout-grid">
+                                    <!-- Loaded dynamically via app.js -->
+                                </div>
+
+                                <!-- Curved Cinema Screen at Bottom for IMAX Screens (> 100 seats) -->
+                                <div id="booking-screen-bottom" class="cinema-screen-container cinema-screen-bottom">
+                                    <div class="screen-curve-wrapper">
+                                        <div class="screen-glow-beam"></div>
+                                        <div class="screen-curved-bar"></div>
+                                    </div>
+                                    <p class="screen-label"><i class="fa-solid fa-film"></i> SCREEN THIS WAY</p>
+                                </div>
                             </div>
                         </div>
 
@@ -388,31 +390,33 @@
                             <button type="button" class="seat-scroll-btn" onclick="scrollCancelSeatsDirection(220)" aria-label="Scroll right">Right <i class="fa-solid fa-chevron-right"></i></button>
                         </div>
 
-                        <!-- Top Cinema Screen for Standard Screens (<= 100 seats) -->
-                        <div id="cancel-screen-top" class="cinema-screen-container cinema-screen-top hidden">
-                            <div class="screen-curve-wrapper">
-                                <div class="screen-glow-beam"></div>
-                                <div class="screen-curved-bar"></div>
-                            </div>
-                            <p class="screen-label"><i class="fa-solid fa-film"></i> SCREEN THIS WAY</p>
-                        </div>
-
                         <!-- Dedicated horizontal scroll container for seat map -->
                         <div class="seat-map-scroll-container" id="cancel-seat-scroll-container">
                             <div class="seat-scroll-hint mobile-only">
                                 <i class="fa-solid fa-arrows-left-right"></i> Scroll sideways to view all seats
                             </div>
-                            <div id="cancel-seat-layout-grid" class="seat-layout-grid">
-                                <!-- Loaded dynamically via app.js -->
-                            </div>
-
-                            <!-- Curved Cinema Screen at Bottom for IMAX Screens (> 100 seats) -->
-                            <div id="cancel-screen-bottom" class="cinema-screen-container cinema-screen-bottom">
-                                <div class="screen-curve-wrapper">
-                                    <div class="screen-glow-beam"></div>
-                                    <div class="screen-curved-bar"></div>
+                            <div class="seat-map-stage">
+                                <!-- Top Cinema Screen for Standard Screens (<= 100 seats) -->
+                                <div id="cancel-screen-top" class="cinema-screen-container cinema-screen-top hidden">
+                                    <div class="screen-curve-wrapper">
+                                        <div class="screen-glow-beam"></div>
+                                        <div class="screen-curved-bar"></div>
+                                    </div>
+                                    <p class="screen-label"><i class="fa-solid fa-film"></i> SCREEN THIS WAY</p>
                                 </div>
-                                <p class="screen-label"><i class="fa-solid fa-film"></i> SCREEN THIS WAY</p>
+
+                                <div id="cancel-seat-layout-grid" class="seat-layout-grid">
+                                    <!-- Loaded dynamically via app.js -->
+                                </div>
+
+                                <!-- Curved Cinema Screen at Bottom for IMAX Screens (> 100 seats) -->
+                                <div id="cancel-screen-bottom" class="cinema-screen-container cinema-screen-bottom">
+                                    <div class="screen-curve-wrapper">
+                                        <div class="screen-glow-beam"></div>
+                                        <div class="screen-curved-bar"></div>
+                                    </div>
+                                    <p class="screen-label"><i class="fa-solid fa-film"></i> SCREEN THIS WAY</p>
+                                </div>
                             </div>
                         </div>
 
@@ -784,7 +788,7 @@
         </div>
     </div>
 
-    <script src="app.js?v=18"></script>
+    <script src="app.js?v=19"></script>
 </body>
 
 </html>

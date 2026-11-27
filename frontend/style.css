@@ -886,49 +886,58 @@ body {
     max-width: 100%;
 }
 
-/* Realistic Curved Cinema Screen */
+/* Realistic Curved Cinema Screen — Full Seating Width */
+.seat-map-stage {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 100%;
+    margin: 0 auto;
+    box-sizing: border-box;
+}
+
 .cinema-screen-container {
     width: 100%;
-    max-width: 820px;
-    margin: 10px auto 30px auto;
+    max-width: none;
+    margin: 6px 0 24px 0;
+    padding: 0 10px;
     text-align: center;
     display: flex;
     flex-direction: column;
     align-items: center;
     position: relative;
-    width: 90%;
-    max-width: 720px;
+    box-sizing: border-box;
 }
 
 .cinema-screen-container.cinema-screen-bottom {
-    margin: 22px auto 8px auto;
+    margin: 22px 0 8px 0;
 }
 
 .screen-curve-wrapper {
     position: relative;
-    width: 92%;
-    max-width: 680px;
-    height: 32px;
+    width: 100%;
+    max-width: none;
+    height: 36px;
     overflow: hidden;
 }
 
 .screen-glow-beam {
     position: absolute;
     top: 0;
-    left: 4%;
-    right: 4%;
+    left: 2%;
+    right: 2%;
     height: 100%;
-    background: radial-gradient(ellipse at 50% 0%, rgba(139, 92, 246, 0.45) 0%, rgba(139, 92, 246, 0.08) 55%, transparent 80%);
+    background: radial-gradient(ellipse at 50% 0%, rgba(139, 92, 246, 0.45) 0%, rgba(139, 92, 246, 0.1) 60%, transparent 85%);
     filter: blur(4px);
     pointer-events: none;
 }
 
 .screen-curved-bar {
     width: 100%;
-    height: 22px;
-    border-top: 4px solid #8b5cf6;
-    border-radius: 50% / 14px;
-    box-shadow: 0 4px 20px rgba(139, 92, 246, 0.6), 0 1px 4px rgba(255, 255, 255, 0.8) inset;
+    height: 24px;
+    border-top: 5px solid #8b5cf6;
+    border-radius: 50% / 16px;
+    box-shadow: 0 4px 22px rgba(139, 92, 246, 0.65), 0 1px 4px rgba(255, 255, 255, 0.85) inset;
 }
 
 .screen-label {
@@ -959,10 +968,9 @@ body {
     -webkit-overflow-scrolling: touch;
     touch-action: pan-x pan-y;
     overscroll-behavior-x: contain;
-    padding: 12px 4px 20px 4px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    padding: 16px 8px 20px 8px;
+    display: block;
+    text-align: center;
     scroll-behavior: smooth;
     position: relative;
     cursor: grab;
@@ -1600,6 +1608,13 @@ body {
     animation: modalSlideUp 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
     position: relative;
 }
+.modal-card.type-danger {
+    border-top: 4px solid var(--cinema-red) !important;
+    box-shadow: 0 20px 50px rgba(229, 9, 20, 0.2), 0 0 0 1px rgba(229, 9, 20, 0.25) !important;
+}
+.modal-card.type-success {
+    border-top: 4px solid var(--emerald-green) !important;
+}
 @keyframes modalSlideUp {
     from { opacity: 0; transform: translateY(40px) scale(0.95); }
     to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -1617,7 +1632,7 @@ body {
     transition: background 0.3s;
 }
 .modal-icon-badge.type-success { background: rgba(0, 230, 118, 0.15); color: var(--emerald-green); }
-.modal-icon-badge.type-danger  { background: rgba(229, 9, 20, 0.15);  color: var(--cinema-red);   }
+.modal-icon-badge.type-danger  { background: rgba(229, 9, 20, 0.18);  color: var(--cinema-red);   }
 .modal-icon-badge.type-warning { background: rgba(255, 180, 0, 0.15); color: #FFB400;              }
 .modal-icon-badge.type-info    { background: rgba(0, 176, 255, 0.15); color: var(--tech-blue);     }
 
@@ -1665,6 +1680,7 @@ body {
     color: var(--text-primary);
 }
 .modal-detail-row .detail-value.highlight { color: var(--emerald-green); }
+.modal-card.type-danger .modal-detail-row .detail-value.highlight { color: var(--cinema-red); }
 
 .modal-actions {
     display: flex;
@@ -3412,6 +3428,14 @@ body.light-theme,
     border-radius: 16px !important;
 }
 
+.light-theme .modal-card.type-danger {
+    border-top: 4px solid var(--cinema-red) !important;
+}
+
+.light-theme .modal-card.type-success {
+    border-top: 4px solid #16a34a !important;
+}
+
 .light-theme .modal-title {
     color: #1e293b !important;
 }
@@ -3421,18 +3445,37 @@ body.light-theme,
     color: #64748b !important;
 }
 
+.light-theme .modal-detail-box,
 .light-theme .modal-details-grid {
     background: #f1f3f6 !important;
     border: 1px solid #d9e1ea !important;
     border-radius: 10px !important;
 }
 
+.light-theme .modal-detail-row {
+    border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.light-theme .modal-detail-row:last-child {
+    border-bottom: none !important;
+}
+
+.light-theme .modal-detail-row .detail-label,
 .light-theme .detail-row .detail-label {
     color: #64748b !important;
 }
 
+.light-theme .modal-detail-row .detail-value,
 .light-theme .detail-row .detail-value {
     color: #1e293b !important;
+}
+
+.light-theme .modal-detail-row .detail-value.highlight {
+    color: #16a34a !important;
+}
+
+.light-theme .modal-card.type-danger .modal-detail-row .detail-value.highlight {
+    color: var(--cinema-red) !important;
 }
 
 /* My Bookings Ticket Cards */
