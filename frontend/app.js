@@ -895,11 +895,20 @@ function createSeatButton(seatNo, seatNum, bookedById, isElite = false) {
     return seatBtn;
 }
 
-function getNormalizedTotalSeats(totalSeats) {
+function getNormalizedTotalSeats(totalSeats, movie = state.selectedMovie) {
     totalSeats = parseInt(totalSeats, 10) || 0;
     if (totalSeats <= 0) return 0;
-    if (totalSeats > 100) {
-        // IMAX layout: Row A (24 seats), subsequent rows B-R (20 seats each), max 364 seats
+    const isPremium = isImaxTypeFormat(movie);
+    if (totalSeats > 100 || isPremium) {
+        if (movie && !isPremium) {
+            // Normal wide & lengthy (2D, 3D, ScreenX > 100): Row A = 20, Rows B-Z = 16/row (4-8-4), max 420
+            if (totalSeats <= 20) return 20;
+            if (totalSeats >= 420) return 420;
+            const rem = (totalSeats - 20) % 16;
+            if (rem === 0) return totalSeats;
+            return Math.min(420, totalSeats + (16 - rem));
+        }
+        // IMAX / 4DX / Dolby Cinema / P[XL]: Row A (24 seats), Rows B-R (20 seats each), max 364 seats
         if (totalSeats <= 24) return 24;
         if (totalSeats >= 364) return 364;
         const remaining = totalSeats - 24;
@@ -907,7 +916,7 @@ function getNormalizedTotalSeats(totalSeats) {
         if (rem === 0) return totalSeats;
         return Math.min(364, totalSeats + (20 - rem));
     } else {
-        // Non-IMAX layout (<= 100 seats): 10 seats per row
+        // Compact vertical layout (<= 100 seats): 10 seats per row
         const rem = totalSeats % 10;
         if (rem === 0) return totalSeats;
         return totalSeats + (10 - rem);
@@ -922,10 +931,10 @@ function isImaxTypeFormat(movie) {
 }
 
 function buildCinemaSeatGrid(gridContainer, screenTop, screenBottom, totalSeats, seatStatesMap, btnFactory) {
-    totalSeats = getNormalizedTotalSeats(totalSeats);
+    const isPremiumFormat = isImaxTypeFormat(state.selectedMovie);
+    totalSeats = getNormalizedTotalSeats(totalSeats, state.selectedMovie);
     gridContainer.innerHTML = '';
 
-    const isPremiumFormat = isImaxTypeFormat(state.selectedMovie);
     const isWide = totalSeats > 100 || isPremiumFormat;
 
     if (isWide) {
@@ -933,12 +942,14 @@ function buildCinemaSeatGrid(gridContainer, screenTop, screenBottom, totalSeats,
         if (screenBottom) screenBottom.classList.remove('hidden');
 
         // Wide layout (> 100 seats OR IMAX / 4DX / Dolby Cinema / P[XL]):
-        // - IMAX/4DX/Dolby/P[XL]: 3 left - 14 center - 3 right, middle walkway, capped at Row R (18 rows)
-        // - Normal (2D / 3D / ScreenX > 100): 6 left - 8 center - 6 right (2nd image style), front tier divider
-        const aisleCols = isPremiumFormat ? [4, 5, 20, 21] : [7, 8, 17, 18];
-        const rowASeats = Math.min(24, totalSeats);
+        // - IMAX/4DX/Dolby/P[XL]: 24 slots -> Row A: 24 | Rows B-R: 20/row (3 left - 14 center - 3 right), capped Row R
+        // - Normal (2D / 3D / ScreenX > 100): 20 slots -> Row A: 20 | Rows B-Z: 16/row (4 left - 8 center - 4 right), lengthy up to Row Z
+        const totalSlots = isPremiumFormat ? 24 : 20;
+        const perRowSeats = isPremiumFormat ? 20 : 16;
+        const aisleCols = isPremiumFormat ? [4, 5, 20, 21] : [5, 6, 15, 16];
+        const rowASeats = Math.min(totalSlots, totalSeats);
         const remaining = totalSeats - rowASeats;
-        const remainingRows = remaining > 0 ? Math.ceil(remaining / 20) : 0;
+        const remainingRows = remaining > 0 ? Math.ceil(remaining / perRowSeats) : 0;
         const maxRows = isPremiumFormat ? 18 : 26;
         const totalRows = Math.min(1 + remainingRows, maxRows);
 
@@ -969,7 +980,7 @@ function buildCinemaSeatGrid(gridContainer, screenTop, screenBottom, totalSeats,
             rowDiv.appendChild(leftLabel);
 
             if (r === 0) {
-                for (let col = 1; col <= 24; col++) {
+                for (let col = 1; col <= totalSlots; col++) {
                     if (col <= rowASeats) {
                         const seatNo = `A${col}`;
                         rowDiv.appendChild(btnFactory(seatNo, col, seatStatesMap[seatNo], true));
@@ -980,9 +991,9 @@ function buildCinemaSeatGrid(gridContainer, screenTop, screenBottom, totalSeats,
                     }
                 }
             } else {
-                const rowSeatsRemaining = (r === totalRows - 1) ? (remaining - (r - 1) * 20) : 20;
+                const rowSeatsRemaining = (r === totalRows - 1) ? (remaining - (r - 1) * perRowSeats) : perRowSeats;
                 let seatCounter = 0;
-                for (let col = 1; col <= 24; col++) {
+                for (let col = 1; col <= totalSlots; col++) {
                     if (aisleCols.includes(col)) {
                         const aisleSpacer = document.createElement('div');
                         aisleSpacer.className = 'seat-aisle-spacer';

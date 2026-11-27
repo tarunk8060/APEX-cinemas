@@ -773,29 +773,44 @@ def normalize_seat_capacity(seats: int, screening_format: Optional[str] = None) 
         seats = int(seats)
     except (ValueError, TypeError):
         seats = 0
-    if is_imax_type_format(screening_format) and seats <= 100:
+    is_premium = is_imax_type_format(screening_format)
+    if is_premium and seats <= 100:
         seats = 144
     if seats <= 0:
         return 0
-    if seats > 100 or is_imax_type_format(screening_format):
-        # IMAX: Row A has 24 seats, subsequent rows B-R have 20 seats (max 364 seats)
-        if seats <= 24:
-            return 24
-        if seats >= 364:
-            return 364
-        rem = (seats - 24) % 20
-        if rem == 0:
-            return seats
-        return min(364, seats + (20 - rem))
+
+    if seats > 100 or is_premium:
+        if screening_format is not None and not is_premium:
+            # Normal wide & lengthy layout (2D, 3D, ScreenX > 100):
+            # Row A: 20 seats; Rows B-Z: 16 seats/row (4 left - 8 center - 4 right), max 420 (Row Z)
+            if seats <= 20:
+                return 20
+            if seats >= 420:
+                return 420
+            rem = (seats - 20) % 16
+            if rem == 0:
+                return seats
+            return min(420, seats + (16 - rem))
+        else:
+            # IMAX / 4DX / Dolby Cinema / P[XL] (or legacy default):
+            # Row A: 24 seats; Rows B-R: 20 seats/row, capped at Row R = 364 seats
+            if seats <= 24:
+                return 24
+            if seats >= 364:
+                return 364
+            rem = (seats - 24) % 20
+            if rem == 0:
+                return seats
+            return min(364, seats + (20 - rem))
     else:
-        # Non-IMAX (<= 100): 10 seats per row
+        # Compact vertical layout (<= 100): 10 seats per row
         rem = seats % 10
         if rem == 0:
             return seats
         return seats + (10 - rem)
 
 def sync_existing_movie_capacities():
-    """Normalize existing movies in DB so all existing screens follow the <= 100 / > 100 Row-R rules."""
+    """Normalize existing movies in DB so all existing screens follow the format-specific capacity rules."""
     db_gen = get_db()
     db = next(db_gen)
     try:
@@ -823,33 +838,47 @@ def sync_existing_movie_capacities():
 
 sync_existing_movie_capacities()
 
-def get_seat_names(seat_count: int) -> List[str]:
-    seat_count = normalize_seat_capacity(seat_count)
+def get_seat_names(seat_count: int, screening_format: Optional[str] = None) -> List[str]:
+    seat_count = normalize_seat_capacity(seat_count, screening_format)
     rows = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     seats = []
-    if seat_count > 100:
-        # Special layout for screens with > 100 seats (IMAX, capped at Row R = 364):
-        # Row A (Elite): 24 seats
-        row_a_seats = min(seat_count, 24)
-        for c in range(row_a_seats):
-            seats.append(f"A{c+1}")
-        
-        remaining = seat_count - row_a_seats
-        r = 1
-        while remaining > 0 and r < 18:
-            if r < len(rows):
+    is_premium = is_imax_type_format(screening_format)
+    if seat_count > 100 or is_premium:
+        if screening_format is not None and not is_premium:
+            # Normal wide & lengthy (2D, 3D, ScreenX > 100): Row A = 20, Rows B-Z = 16/row
+            row_a_seats = min(seat_count, 20)
+            for c in range(row_a_seats):
+                seats.append(f"A{c+1}")
+            remaining = seat_count - row_a_seats
+            r = 1
+            while remaining > 0 and r < 26:
                 row_letter = rows[r]
-            else:
-                first = rows[(r // len(rows)) - 1]
-                second = rows[r % len(rows)]
-                row_letter = f"{first}{second}"
-            row_seats = min(remaining, 20)
-            for c in range(row_seats):
-                seats.append(f"{row_letter}{c+1}")
-            remaining -= row_seats
-            r += 1
+                row_seats = min(remaining, 16)
+                for c in range(row_seats):
+                    seats.append(f"{row_letter}{c+1}")
+                remaining -= row_seats
+                r += 1
+        else:
+            # IMAX / 4DX / Dolby Cinema / P[XL] (or legacy default): Row A = 24, Rows B-R = 20/row
+            row_a_seats = min(seat_count, 24)
+            for c in range(row_a_seats):
+                seats.append(f"A{c+1}")
+            remaining = seat_count - row_a_seats
+            r = 1
+            while remaining > 0 and r < 18:
+                if r < len(rows):
+                    row_letter = rows[r]
+                else:
+                    first = rows[(r // len(rows)) - 1]
+                    second = rows[r % len(rows)]
+                    row_letter = f"{first}{second}"
+                row_seats = min(remaining, 20)
+                for c in range(row_seats):
+                    seats.append(f"{row_letter}{c+1}")
+                remaining -= row_seats
+                r += 1
     else:
-        # Standard layout: 10 seats per row
+        # Standard vertical layout (<= 100): 10 seats per row
         for i in range(seat_count):
             row_idx = i // 10
             if row_idx < len(rows):
@@ -1221,7 +1250,7 @@ def get_showtime_seats(showtime_id: int, db=Depends(get_db)):
 
     # Fetch showtime and movie information
     cursor.execute(
-        f"SELECT s.id as showtime_id, s.movie_id, s.show_date, s.show_time, m.seats_available, m.price, m.name as movie_name "
+        f"SELECT s.id as showtime_id, s.movie_id, s.show_date, s.show_time, m.seats_available, m.price, m.name as movie_name, m.screening_format "
         f"FROM showtimes s JOIN movies m ON s.movie_id = m.id WHERE s.id = {PH}",
         (showtime_id,)
     )
@@ -1230,11 +1259,12 @@ def get_showtime_seats(showtime_id: int, db=Depends(get_db)):
         raise HTTPException(status_code=404, detail="Showtime not found")
 
     movie_id = row["movie_id"]
-    seat_count = normalize_seat_capacity(row["seats_available"])
+    fmt = row.get("screening_format") if isinstance(row, dict) else row["screening_format"]
+    seat_count = normalize_seat_capacity(row["seats_available"], fmt)
     show_date = row["show_date"]
     show_time = row["show_time"]
 
-    seat_names = get_seat_names(seat_count)
+    seat_names = get_seat_names(seat_count, fmt)
 
     cursor.execute(f"SELECT seat_no FROM booked_seats WHERE showtime_id = {PH}", (showtime_id,))
     booked_rows = cursor.fetchall()
@@ -1280,7 +1310,7 @@ def book_seats(showtime_id: int, request: BookSeatsRequest, db=Depends(get_db)):
     cursor = get_cursor(db)
 
     cursor.execute(
-        f"SELECT s.movie_id, m.seats_available "
+        f"SELECT s.movie_id, m.seats_available, m.screening_format "
         f"FROM showtimes s JOIN movies m ON s.movie_id = m.id WHERE s.id = {PH}",
         (showtime_id,)
     )
@@ -1289,8 +1319,9 @@ def book_seats(showtime_id: int, request: BookSeatsRequest, db=Depends(get_db)):
         raise HTTPException(status_code=404, detail="Showtime not found")
 
     movie_id = row["movie_id"]
-    seat_count = normalize_seat_capacity(row["seats_available"])
-    valid_seats = set(get_seat_names(seat_count))
+    fmt = row.get("screening_format") if isinstance(row, dict) else row["screening_format"]
+    seat_count = normalize_seat_capacity(row["seats_available"], fmt)
+    valid_seats = set(get_seat_names(seat_count, fmt))
 
     requested_seats = []
     for item in request.seats:
