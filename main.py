@@ -69,6 +69,35 @@ app.add_middleware(
 )
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
+class VercelPathRestoreMiddleware:
+    """Restore original API path when Vercel rewrites /movies, /carousel, etc. to /api/index.py."""
+    def __init__(self, asgi_app):
+        self.app = asgi_app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") in ("http", "websocket"):
+            from urllib.parse import parse_qsl, urlencode
+            qs = scope.get("query_string", b"").decode("latin-1")
+            if "__vercel_path=" in qs:
+                params = parse_qsl(qs, keep_blank_values=True)
+                restored_path = None
+                filtered = []
+                for k, v in params:
+                    if k == "__vercel_path" and restored_path is None:
+                        restored_path = v
+                    else:
+                        filtered.append((k, v))
+                if restored_path:
+                    scope = dict(scope)
+                    if not restored_path.startswith("/"):
+                        restored_path = "/" + restored_path
+                    scope["path"] = restored_path
+                    scope["raw_path"] = restored_path.encode("utf-8")
+                    scope["query_string"] = urlencode(filtered).encode("latin-1")
+        await self.app(scope, receive, send)
+
+app.add_middleware(VercelPathRestoreMiddleware)
+
 # ─────────────────────────────────────────────────────────────────
 # DB HELPERS
 # ─────────────────────────────────────────────────────────────────

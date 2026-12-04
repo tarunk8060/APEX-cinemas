@@ -10,7 +10,7 @@
     },
     {
       "source": "/(movies|bookings|users|admins|showtimes|carousel)(.*)",
-      "destination": "/api/index.py"
+      "destination": "/api/index.py?__vercel_path=/$1$2"
     },
     {
       "source": "/",
