@@ -16,7 +16,7 @@
         rel="stylesheet">
     <!-- FontAwesome for cinematic iconography -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=25">
+    <link rel="stylesheet" href="style.css?v=26">
 </head>
 
 <body class="dark-theme">
@@ -491,6 +491,9 @@
                     <button id="admin-tab-btn-movies" class="admin-tab-item active" onclick="switchAdminTab('movies')">
                         <i class="fa-solid fa-film"></i> Movie Catalog
                     </button>
+                    <button id="admin-tab-btn-carousel" class="admin-tab-item" onclick="switchAdminTab('carousel')">
+                        <i class="fa-solid fa-images"></i> Home Slideshow
+                    </button>
                     <button id="admin-tab-btn-admins" class="admin-tab-item hidden" onclick="switchAdminTab('admins')">
                         <i class="fa-solid fa-user-shield"></i> System Administrators
                     </button>
@@ -703,7 +706,39 @@
                     </div>
                 </div>
 
-                <!-- Section B: Dedicated Admins Management (Visible ONLY to Tarun) -->
+                <!-- Section B: Home Image Slideshow Manager (Available to ALL Admins) -->
+                <div id="admin-section-carousel" class="admin-carousel-section hidden">
+                    <div class="admin-card glass-panel admin-fullwidth-card">
+                        <div class="panel-accent-bar accent-red"></div>
+                        <div class="admin-preview-header">
+                            <div>
+                                <h3 class="panel-title" style="margin-bottom: 4px;">
+                                    <i class="fa-solid fa-images"></i> Home Page Slideshow Images
+                                </h3>
+                                <p class="panel-subtitle">
+                                    Add, edit, reorder, or remove the banner image URLs shown in the Home page slideshow (accessible to all administrators).
+                                </p>
+                            </div>
+                            <div class="admin-preview-actions">
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="addAdminCarouselSlide()">
+                                    <i class="fa-solid fa-plus"></i> Add Slide
+                                </button>
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="resetDefaultCarouselSlides()">
+                                    <i class="fa-solid fa-rotate-left"></i> Reset Defaults
+                                </button>
+                                <button type="button" id="admin-save-carousel-btn" class="btn btn-primary btn-sm" onclick="saveAdminCarouselSlides()">
+                                    <i class="fa-solid fa-floppy-disk"></i> Save Slideshow
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="admin-carousel-editor-list" class="carousel-editor-list">
+                            <!-- Dynamically populated via app.js -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section C: Dedicated Admins Management (Visible ONLY to Tarun) -->
                 <div id="admin-section-admins" class="admin-grid-layout hidden">
                     <!-- Left: Add New Admin Form -->
                     <div class="admin-card glass-panel">
@@ -872,7 +907,7 @@
         </div>
     </div>
 
-    <script src="app.js?v=25"></script>
+    <script src="app.js?v=26"></script>
 </body>
 
 </html>

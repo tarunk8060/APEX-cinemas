@@ -237,6 +237,13 @@ def cleanup_expired_bookings(db):
 # ─────────────────────────────────────────────────────────────────
 # STARTUP: Create tables + seed initial movies
 # ─────────────────────────────────────────────────────────────────
+DEFAULT_CAROUSEL_IMAGES = [
+    "https://res.cloudinary.com/mrfnjg37/image/upload/f_auto,q_auto/image_4158a38a_waurdj",
+    "https://res.cloudinary.com/wn7rgdcj/image/upload/f_auto,q_auto/image_708cc54d_jwyiri",
+    "https://res.cloudinary.com/mrfnjg37/image/upload/f_auto,q_auto/image_a5564222_nfpzrr",
+    "https://res.cloudinary.com/mrfnjg37/image/upload/f_auto,q_auto/image_7cffa155_kzzyae",
+]
+
 def init_db():
     if USE_POSTGRES:
         conn = psycopg2.connect(DATABASE_URL)
@@ -353,6 +360,17 @@ def init_db():
             password TEXT NOT NULL,
             city     TEXT
         )""")
+
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS app_settings (
+            setting_key   TEXT PRIMARY KEY,
+            setting_value TEXT NOT NULL
+        )""")
+        import json as _json
+        cur.execute(
+            "INSERT INTO app_settings (setting_key, setting_value) VALUES (%s, %s) ON CONFLICT (setting_key) DO NOTHING",
+            ("home_carousel_images", _json.dumps(DEFAULT_CAROUSEL_IMAGES))
+        )
         conn.commit()
 
         # Seed initial movies if the table is empty
@@ -538,6 +556,18 @@ def init_db():
                 password TEXT NOT NULL,
                 city     TEXT
             )""")
+
+            # Create app_settings table & seed home carousel images
+            cursor.execute("""
+            CREATE TABLE IF NOT EXISTS app_settings (
+                setting_key   TEXT PRIMARY KEY,
+                setting_value TEXT NOT NULL
+            )""")
+            import json as _json
+            cursor.execute(
+                "INSERT OR IGNORE INTO app_settings (setting_key, setting_value) VALUES (?, ?)",
+                ("home_carousel_images", _json.dumps(DEFAULT_CAROUSEL_IMAGES))
+            )
             conn.commit()
 
             # Seed initial movies if the table is empty
@@ -778,6 +808,9 @@ class CreateAdminRequest(BaseModel):
     access_level: Optional[str] = Field("Movie & Booking Operations", json_schema_extra={"example": "Full Catalog Access"})
     email: Optional[str] = Field("", json_schema_extra={"example": "suresh.admin@apexcinemas.com"})
     requester: str = Field(..., json_schema_extra={"example": "Tarun"})
+
+class CarouselImagesUpdate(BaseModel):
+    images: List[str]
 
 # ─────────────────────────────────────────────────────────────────
 # SEAT HELPERS
@@ -1983,6 +2016,122 @@ def delete_admin(username: str, requester: str = "", db=Depends(get_db)):
                 del ADMINS[k]
 
         return {"message": f"Administrator '{username}' removed successfully."}
+    finally:
+        if close_db:
+            try:
+                db.close()
+            except Exception:
+                pass
+
+# 15. Home Slideshow Carousel Images (Readable by all, editable by any Admin)
+def _ensure_app_settings_table(cursor, conn):
+    import json as _json
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS app_settings (
+        setting_key   TEXT PRIMARY KEY,
+        setting_value TEXT NOT NULL
+    )""")
+    ph = "%s" if USE_POSTGRES else "?"
+    if USE_POSTGRES:
+        cursor.execute(
+            f"INSERT INTO app_settings (setting_key, setting_value) VALUES ({ph}, {ph}) ON CONFLICT (setting_key) DO NOTHING",
+            ("home_carousel_images", _json.dumps(DEFAULT_CAROUSEL_IMAGES))
+        )
+    else:
+        cursor.execute(
+            f"INSERT OR IGNORE INTO app_settings (setting_key, setting_value) VALUES ({ph}, {ph})",
+            ("home_carousel_images", _json.dumps(DEFAULT_CAROUSEL_IMAGES))
+        )
+    conn.commit()
+
+@app.get("/carousel")
+def get_carousel_images(db=Depends(get_db)):
+    import json as _json
+    close_db = False
+    if not hasattr(db, "cursor"):
+        if USE_POSTGRES:
+            import psycopg2
+            db = psycopg2.connect(DATABASE_URL)
+        else:
+            import sqlite3
+            db = sqlite3.connect(DB_PATH)
+            db.row_factory = lowercase_dict_factory
+        close_db = True
+
+    try:
+        cursor = get_cursor(db)
+        _ensure_app_settings_table(cursor, db)
+        ph = "%s" if USE_POSTGRES else "?"
+        cursor.execute(f"SELECT setting_value FROM app_settings WHERE setting_key = {ph}", ("home_carousel_images",))
+        row = cursor.fetchone()
+        raw_val = row["setting_value"] if isinstance(row, dict) else (row[0] if row else None)
+        images = DEFAULT_CAROUSEL_IMAGES[:]
+        if raw_val:
+            try:
+                parsed = _json.loads(raw_val)
+                if isinstance(parsed, list):
+                    valid = [str(u).strip() for u in parsed if str(u).strip()]
+                    if valid:
+                        images = valid
+            except Exception:
+                pass
+        return {"images": images}
+    finally:
+        if close_db:
+            try:
+                db.close()
+            except Exception:
+                pass
+
+@app.put("/carousel")
+def update_carousel_images(payload: CarouselImagesUpdate, db=Depends(get_db)):
+    import json as _json
+    cleaned: List[str] = []
+    for url in payload.images:
+        u = str(url).strip()
+        if not u:
+            continue
+        if not (u.startswith("http://") or u.startswith("https://") or u.startswith("/")):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid image URL '{u}'. Must start with https://, http://, or /."
+            )
+        cleaned.append(u)
+
+    if not cleaned:
+        raise HTTPException(status_code=400, detail="At least 1 valid slideshow image URL is required.")
+    if len(cleaned) > 12:
+        raise HTTPException(status_code=400, detail="Maximum 12 slideshow images are allowed.")
+
+    close_db = False
+    if not hasattr(db, "cursor"):
+        if USE_POSTGRES:
+            import psycopg2
+            db = psycopg2.connect(DATABASE_URL)
+        else:
+            import sqlite3
+            db = sqlite3.connect(DB_PATH)
+            db.row_factory = lowercase_dict_factory
+        close_db = True
+
+    try:
+        cursor = get_cursor(db)
+        _ensure_app_settings_table(cursor, db)
+        ph = "%s" if USE_POSTGRES else "?"
+        serialized = _json.dumps(cleaned)
+        if USE_POSTGRES:
+            cursor.execute(
+                f"INSERT INTO app_settings (setting_key, setting_value) VALUES ({ph}, {ph}) "
+                f"ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value",
+                ("home_carousel_images", serialized)
+            )
+        else:
+            cursor.execute(
+                f"INSERT OR REPLACE INTO app_settings (setting_key, setting_value) VALUES ({ph}, {ph})",
+                ("home_carousel_images", serialized)
+            )
+        db.commit()
+        return {"message": "Home slideshow images updated successfully.", "images": cleaned}
     finally:
         if close_db:
             try:

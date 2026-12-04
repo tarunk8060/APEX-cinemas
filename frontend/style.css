@@ -3987,3 +3987,121 @@ body.mobile-tablet-device #portal-user {
     display: block !important;
     margin-top: 24px;
 }
+
+/* -------------------------------------------------------------
+   ADMIN HOME SLIDESHOW IMAGE EDITOR (ALL ADMINS)
+   ------------------------------------------------------------- */
+.admin-carousel-section {
+    margin-top: 8px;
+}
+
+.carousel-editor-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 16px;
+}
+
+.carousel-editor-item {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-color);
+    transition: var(--transition-smooth);
+}
+
+.carousel-editor-item:hover {
+    border-color: rgba(229, 9, 20, 0.45);
+}
+
+.carousel-thumb-box {
+    width: 160px;
+    height: 84px;
+    border-radius: 10px;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+}
+
+.carousel-thumb-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.carousel-thumb-fallback {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.carousel-editor-fields {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.carousel-slide-badge {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.carousel-slide-badge i {
+    color: var(--cinema-red);
+}
+
+.carousel-url-input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-input, rgba(255, 255, 255, 0.05));
+    color: var(--text-primary);
+    font-size: 13px;
+}
+
+.carousel-url-input:focus {
+    outline: none;
+    border-color: var(--cinema-red);
+}
+
+.carousel-item-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.light-theme .carousel-editor-item {
+    background: #F8F9FB;
+    border-color: #D9E1EA;
+}
+
+.light-theme .carousel-thumb-box {
+    background: #E2E8F0;
+    border-color: #CBD5E1;
+}
+
+.light-theme .carousel-url-input {
+    background: #FFFFFF;
+    border-color: #CBD5E1;
+    color: #1E293B;
+}

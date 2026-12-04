@@ -521,6 +521,41 @@ finally:
     except StopIteration:
         pass
 
+# ─────────────────────────────────────────────────────────────────
+# 11. HOME SLIDESHOW CAROUSEL SETTINGS TESTS
+# ─────────────────────────────────────────────────────────────────
+print("\n[SECTION 11] HOME SLIDESHOW CAROUSEL SETTINGS TESTS")
+
+db_gen11 = main.get_db()
+db11 = next(db_gen11)
+try:
+    orig_carousel = main.get_carousel_images(db11)["images"]
+    check("GET /carousel returns non-empty image URL list", isinstance(orig_carousel, list) and len(orig_carousel) >= 1)
+
+    custom_slides = [
+        "https://example.com/banner1.jpg",
+        "/apex-icon.png"
+    ]
+    upd_res = main.update_carousel_images(main.CarouselImagesUpdate(images=custom_slides), db11)
+    check("PUT /carousel saves custom slide URLs", upd_res["images"] == custom_slides, str(upd_res))
+    check("GET /carousel persists updated slide URLs", main.get_carousel_images(db11)["images"] == custom_slides)
+
+    # Reject invalid URL
+    invalid_err = False
+    try:
+        main.update_carousel_images(main.CarouselImagesUpdate(images=["ftp://invalid.example/img.png"]), db11)
+    except main.HTTPException as e:
+        invalid_err = (e.status_code == 400)
+    check("PUT /carousel rejects invalid non-http/https/relative URL", invalid_err)
+
+    # Restore original carousel slides cleanly
+    main.update_carousel_images(main.CarouselImagesUpdate(images=orig_carousel), db11)
+finally:
+    try:
+        next(db_gen11)
+    except StopIteration:
+        pass
+
 print("\n" + "=" * 70)
 print(f"  TEST SUMMARY: {TESTS_PASSED} PASSED | {TESTS_FAILED} FAILED")
 print("=" * 70)

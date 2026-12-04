@@ -16,7 +16,16 @@ const state = {
     seatsSelectedForCancel: [],
     adminBlockedSeats: [],
     adminCustomerBookedSeats: [],
+    adminCarouselImages: [],
+    activeAdminTab: 'movies',
 };
+
+const DEFAULT_CAROUSEL_IMAGES = [
+    'https://res.cloudinary.com/mrfnjg37/image/upload/f_auto,q_auto/image_4158a38a_waurdj',
+    'https://res.cloudinary.com/wn7rgdcj/image/upload/f_auto,q_auto/image_708cc54d_jwyiri',
+    'https://res.cloudinary.com/mrfnjg37/image/upload/f_auto,q_auto/image_a5564222_nfpzrr',
+    'https://res.cloudinary.com/mrfnjg37/image/upload/f_auto,q_auto/image_7cffa155_kzzyae'
+];
 
 const BASE_URL = (() => {
     // If served directly by FastAPI (port 8000) or deployed on Render → use relative URLs
@@ -556,6 +565,7 @@ function showView(viewName) {
 // VIEW 1: MOVIES CATALOG VIEW RENDERING
 // -------------------------------------------------------------
 async function loadCatalog() {
+    loadCarouselImages();
     const grid = document.getElementById('movies-grid');
     grid.innerHTML = '<p class="subtitle text-center">Loading movies catalog...</p>';
 
@@ -1905,22 +1915,33 @@ function handleConfirmCancellation() {
 // VIEW 4: ADMIN OPERATIONS VIEW
 // -------------------------------------------------------------
 function switchAdminTab(tabName) {
+    state.activeAdminTab = tabName || 'movies';
     const moviesTabBtn = document.getElementById('admin-tab-btn-movies');
+    const carouselTabBtn = document.getElementById('admin-tab-btn-carousel');
     const adminsTabBtn = document.getElementById('admin-tab-btn-admins');
     const moviesSection = document.getElementById('admin-section-movies');
+    const carouselSection = document.getElementById('admin-section-carousel');
     const adminsSection = document.getElementById('admin-section-admins');
 
+    [moviesTabBtn, carouselTabBtn, adminsTabBtn].forEach(btn => {
+        if (btn) btn.classList.remove('active');
+    });
+    [moviesSection, carouselSection, adminsSection].forEach(sec => {
+        if (sec) sec.classList.add('hidden');
+    });
+
     if (tabName === 'admins') {
-        if (moviesTabBtn) moviesTabBtn.classList.remove('active');
         if (adminsTabBtn) adminsTabBtn.classList.add('active');
-        if (moviesSection) moviesSection.classList.add('hidden');
         if (adminsSection) adminsSection.classList.remove('hidden');
         loadTarunAdminsPanel();
+    } else if (tabName === 'carousel') {
+        if (carouselTabBtn) carouselTabBtn.classList.add('active');
+        if (carouselSection) carouselSection.classList.remove('hidden');
+        loadAdminCarouselEditor();
     } else {
+        state.activeAdminTab = 'movies';
         if (moviesTabBtn) moviesTabBtn.classList.add('active');
-        if (adminsTabBtn) adminsTabBtn.classList.remove('active');
         if (moviesSection) moviesSection.classList.remove('hidden');
-        if (adminsSection) adminsSection.classList.add('hidden');
         loadAdminPanel();
     }
 }
@@ -1968,7 +1989,9 @@ async function loadAdminPanel() {
             adminsTabBtn.classList.remove('hidden');
         } else {
             adminsTabBtn.classList.add('hidden');
-            switchAdminTab('movies');
+            if (state.activeAdminTab === 'admins') {
+                switchAdminTab('movies');
+            }
         }
     }
 
@@ -2736,8 +2759,9 @@ window.onload = () => {
     const savedTheme = localStorage.getItem('preferredTheme') || 'dark';
     changeTheme(savedTheme);
 
-    // Initialize Auto Carousel (automatic transitions every 3.5s, no dots or arrows)
+    // Initialize Auto Carousel (automatic transitions every 3.5s, no dots or arrows) & load saved slides
     initAutoCarousel();
+    loadCarouselImages();
 
     // Enable smooth drag-scrolling on seat containers
     enableSeatMapDragScroll('seat-scroll-container');
@@ -2793,4 +2817,240 @@ function initAutoCarousel() {
 
     if (carouselTimer) clearInterval(carouselTimer);
     carouselTimer = setInterval(showNextSlide, 3500);
+}
+
+// -------------------------------------------------------------
+// DYNAMIC CAROUSEL LOADER & ADMIN SLIDESHOW EDITOR (ALL ADMINS)
+// -------------------------------------------------------------
+function renderMainCarousel(images) {
+    const container = document.getElementById('main-carousel');
+    if (!container) return;
+
+    const validImages = Array.isArray(images) && images.length > 0
+        ? images.map(u => String(u).trim()).filter(Boolean)
+        : DEFAULT_CAROUSEL_IMAGES;
+
+    const currentImgs = Array.from(container.querySelectorAll('.carousel-slide img')).map(img => img.getAttribute('src') || '');
+    const isUnchanged = currentImgs.length === validImages.length &&
+        currentImgs.every((src, idx) => src === validImages[idx]);
+    if (isUnchanged) return;
+
+    container.innerHTML = '';
+    validImages.forEach((url, idx) => {
+        const slide = document.createElement('div');
+        slide.className = `carousel-slide fade${idx === 0 ? ' active' : ''}`;
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = `Featured Slide ${idx + 1}`;
+        slide.appendChild(img);
+        container.appendChild(slide);
+    });
+
+    initAutoCarousel();
+}
+
+async function loadCarouselImages() {
+    try {
+        const data = await apiRequest('/carousel');
+        if (data && Array.isArray(data.images) && data.images.length > 0) {
+            renderMainCarousel(data.images);
+        }
+    } catch (err) {
+        console.warn('Could not load saved carousel images, using defaults:', err.message);
+    }
+}
+
+async function loadAdminCarouselEditor() {
+    const listEl = document.getElementById('admin-carousel-editor-list');
+    if (!listEl) return;
+    listEl.innerHTML = '<p class="subtitle text-center" style="padding: 24px 0;"><i class="fa-solid fa-spinner fa-spin"></i> Loading slideshow images...</p>';
+
+    try {
+        const data = await apiRequest('/carousel');
+        state.adminCarouselImages = (data && Array.isArray(data.images) && data.images.length > 0)
+            ? [...data.images]
+            : [...DEFAULT_CAROUSEL_IMAGES];
+    } catch (err) {
+        state.adminCarouselImages = [...DEFAULT_CAROUSEL_IMAGES];
+        showToast('Could not fetch saved slideshow: ' + err.message, 'error');
+    }
+    renderAdminCarouselEditor();
+}
+
+function renderAdminCarouselEditor() {
+    const listEl = document.getElementById('admin-carousel-editor-list');
+    if (!listEl) return;
+
+    if (!Array.isArray(state.adminCarouselImages) || state.adminCarouselImages.length === 0) {
+        state.adminCarouselImages = [''];
+    }
+
+    listEl.innerHTML = '';
+    state.adminCarouselImages.forEach((url, idx) => {
+        const row = document.createElement('div');
+        row.className = 'carousel-editor-item';
+
+        const thumbBox = document.createElement('div');
+        thumbBox.className = 'carousel-thumb-box';
+        const previewImg = document.createElement('img');
+        previewImg.id = `carousel-thumb-${idx}`;
+        previewImg.alt = `Slide ${idx + 1}`;
+        const fallbackBadge = document.createElement('span');
+        fallbackBadge.className = 'carousel-thumb-fallback';
+        fallbackBadge.innerHTML = '<i class="fa-solid fa-image"></i><span>No Preview</span>';
+
+        if (url && url.trim()) {
+            previewImg.src = url.trim();
+            fallbackBadge.style.display = 'none';
+        } else {
+            previewImg.style.display = 'none';
+        }
+
+        previewImg.onload = () => {
+            previewImg.style.display = 'block';
+            fallbackBadge.style.display = 'none';
+        };
+        previewImg.onerror = () => {
+            previewImg.style.display = 'none';
+            fallbackBadge.style.display = 'flex';
+        };
+        thumbBox.appendChild(previewImg);
+        thumbBox.appendChild(fallbackBadge);
+
+        const fieldsCol = document.createElement('div');
+        fieldsCol.className = 'carousel-editor-fields';
+
+        const badgeLabel = document.createElement('div');
+        badgeLabel.className = 'carousel-slide-badge';
+        badgeLabel.innerHTML = `<i class="fa-solid fa-photo-film"></i> Slide #${idx + 1}`;
+
+        const urlInput = document.createElement('input');
+        urlInput.type = 'url';
+        urlInput.id = `admin-carousel-url-${idx}`;
+        urlInput.className = 'carousel-url-input';
+        urlInput.placeholder = 'Enter image URL (e.g. https://... or /banner.jpg)';
+        urlInput.value = url || '';
+        urlInput.addEventListener('input', (e) => updateAdminCarouselSlideUrl(idx, e.target.value));
+
+        fieldsCol.appendChild(badgeLabel);
+        fieldsCol.appendChild(urlInput);
+
+        const actionsCol = document.createElement('div');
+        actionsCol.className = 'carousel-item-actions';
+
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.className = 'btn btn-secondary btn-sm';
+        upBtn.innerHTML = '<i class="fa-solid fa-arrow-up"></i>';
+        upBtn.title = 'Move Slide Up';
+        upBtn.disabled = idx === 0;
+        upBtn.onclick = () => moveAdminCarouselSlide(idx, -1);
+
+        const downBtn = document.createElement('button');
+        downBtn.type = 'button';
+        downBtn.className = 'btn btn-secondary btn-sm';
+        downBtn.innerHTML = '<i class="fa-solid fa-arrow-down"></i>';
+        downBtn.title = 'Move Slide Down';
+        downBtn.disabled = idx === state.adminCarouselImages.length - 1;
+        downBtn.onclick = () => moveAdminCarouselSlide(idx, 1);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-danger btn-sm';
+        delBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
+        delBtn.title = 'Remove Slide';
+        delBtn.disabled = state.adminCarouselImages.length <= 1;
+        delBtn.onclick = () => removeAdminCarouselSlide(idx);
+
+        actionsCol.appendChild(upBtn);
+        actionsCol.appendChild(downBtn);
+        actionsCol.appendChild(delBtn);
+
+        row.appendChild(thumbBox);
+        row.appendChild(fieldsCol);
+        row.appendChild(actionsCol);
+        listEl.appendChild(row);
+    });
+}
+
+function updateAdminCarouselSlideUrl(idx, val) {
+    state.adminCarouselImages[idx] = val;
+    const previewImg = document.getElementById(`carousel-thumb-${idx}`);
+    if (!previewImg) return;
+    const fallbackBadge = previewImg.nextElementSibling;
+    const clean = (val || '').trim();
+    if (!clean) {
+        previewImg.style.display = 'none';
+        if (fallbackBadge) fallbackBadge.style.display = 'flex';
+        return;
+    }
+    previewImg.style.display = 'block';
+    if (fallbackBadge) fallbackBadge.style.display = 'none';
+    previewImg.src = clean;
+}
+
+function addAdminCarouselSlide() {
+    if (state.adminCarouselImages.length >= 12) {
+        showToast('Maximum 12 slideshow images allowed.', 'error');
+        return;
+    }
+    state.adminCarouselImages.push('');
+    renderAdminCarouselEditor();
+    const newIdx = state.adminCarouselImages.length - 1;
+    const newInput = document.getElementById(`admin-carousel-url-${newIdx}`);
+    if (newInput) newInput.focus();
+}
+
+function moveAdminCarouselSlide(idx, delta) {
+    const target = idx + delta;
+    if (target < 0 || target >= state.adminCarouselImages.length) return;
+    const arr = state.adminCarouselImages;
+    [arr[idx], arr[target]] = [arr[target], arr[idx]];
+    renderAdminCarouselEditor();
+}
+
+function removeAdminCarouselSlide(idx) {
+    if (state.adminCarouselImages.length <= 1) {
+        showToast('At least 1 slideshow image is required.', 'error');
+        return;
+    }
+    state.adminCarouselImages.splice(idx, 1);
+    renderAdminCarouselEditor();
+}
+
+function resetDefaultCarouselSlides() {
+    state.adminCarouselImages = [...DEFAULT_CAROUSEL_IMAGES];
+    renderAdminCarouselEditor();
+    showToast('Default 4 slideshow images loaded. Click Save Slideshow to publish.', 'info');
+}
+
+async function saveAdminCarouselSlides() {
+    const cleaned = state.adminCarouselImages
+        .map(u => (u || '').trim())
+        .filter(Boolean);
+
+    if (cleaned.length === 0) {
+        showToast('Please enter at least 1 valid slideshow image URL.', 'error');
+        return;
+    }
+
+    for (const url of cleaned) {
+        if (!/^https?:\/\//i.test(url) && !url.startsWith('/')) {
+            showToast(`Invalid URL "${url}". Start URLs with https://, http://, or /.`, 'error');
+            return;
+        }
+    }
+
+    try {
+        const res = await apiRequest('/carousel', {
+            method: 'PUT',
+            body: JSON.stringify({ images: cleaned })
+        });
+        state.adminCarouselImages = [...res.images];
+        renderAdminCarouselEditor();
+        renderMainCarousel(res.images);
+        showToast(res.message || 'Home slideshow images saved!', 'success');
+    } catch (err) {
+        showToast('Failed to save slideshow images: ' + err.message, 'error');
+    }
 }
