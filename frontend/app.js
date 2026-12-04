@@ -881,10 +881,11 @@ function createSeatButton(seatNo, seatNum, bookedById, isElite = false) {
     const isBookedByMe = isBooked && state.currentUser && (bookedById === state.currentUser.id);
 
     if (bookedById === 'BLOCKED_BY_ADMIN') {
-        seatBtn.classList.add('seat-blocked', 'user-locked');
-        seatBtn.innerHTML = '<i class="fa-solid fa-ban"></i>';
-        seatBtn.title = `Seat ${seatNo} (Blocked by Theatre Management)`;
-        seatBtn.setAttribute('aria-label', `Seat ${seatNo}, blocked`);
+        // Hide internal blocking from customers — display identically as a booked place
+        seatBtn.classList.add('booked');
+        seatBtn.textContent = '✕';
+        seatBtn.title = `Seat ${seatNo} (Booked)`;
+        seatBtn.setAttribute('aria-label', `Seat ${seatNo}, occupied`);
         seatBtn.disabled = true;
     } else if (isBooked) {
         if (isBookedByMe) {
@@ -902,7 +903,9 @@ function createSeatButton(seatNo, seatNum, bookedById, isElite = false) {
         if (state.selectedSeats.includes(seatNo)) {
             seatBtn.classList.add('selected');
         }
-        seatBtn.title = isElite ? `Seat ${seatNo} (Elite / Premium Front Row)` : `Seat ${seatNo} (Available)`;
+        const seatPrice = getSeatPrice(seatNo, state.selectedMovie);
+        const priceLabel = seatPrice ? ` - ₹${seatPrice}` : '';
+        seatBtn.title = isElite ? `Seat ${seatNo} (Elite / Premium Front Row${priceLabel})` : `Seat ${seatNo} (Available${priceLabel})`;
         seatBtn.setAttribute('aria-label', `Seat ${seatNo}, available`);
         seatBtn.onclick = () => selectSeat(seatNo, seatBtn);
     }
@@ -945,8 +948,43 @@ function isImaxTypeFormat(movie) {
     return ['IMAX', '4DX', 'DOLBY', 'P[XL]', 'PXL'].some(k => fmt.includes(k) || scr.includes(k));
 }
 
+function isNormal2D3DFormat(movie) {
+    if (!movie || isImaxTypeFormat(movie)) return false;
+    const fmt = (movie.screening_format || '2D').trim().toUpperCase();
+    return fmt === '2D' || fmt === '3D';
+}
+
+function getSeatPrice(seatNo, movie = state.selectedMovie) {
+    if (!movie) return 0;
+    const basePrice = Number(movie.price) || 0;
+    if (!isNormal2D3DFormat(movie)) return basePrice;
+
+    const normSeats = getNormalizedTotalSeats(movie.seats_available, movie);
+    if (normSeats <= 100) return basePrice;
+
+    const remaining = Math.max(0, normSeats - 20);
+    const remainingRows = remaining > 0 ? Math.ceil(remaining / 16) : 0;
+    const totalRows = Math.min(1 + remainingRows, 26);
+    if (totalRows <= 5) return basePrice;
+
+    const match = String(seatNo || '').trim().toUpperCase().match(/^([A-Z]+)/);
+    if (!match || match[1].length !== 1) return basePrice;
+
+    const rowIdx = match[1].charCodeAt(0) - 65;
+    if (rowIdx >= totalRows - 2) {
+        return 60;
+    }
+    return basePrice;
+}
+
+function calculateSeatsTotal(seats, movie = state.selectedMovie) {
+    if (!Array.isArray(seats) || seats.length === 0) return 0;
+    return seats.reduce((sum, s) => sum + getSeatPrice(s, movie), 0);
+}
+
 function buildCinemaSeatGrid(gridContainer, screenTop, screenBottom, totalSeats, seatStatesMap, btnFactory, movieObj = state.selectedMovie) {
     const isPremiumFormat = isImaxTypeFormat(movieObj);
+    const isNormal2D3D = isNormal2D3DFormat(movieObj);
     totalSeats = getNormalizedTotalSeats(totalSeats, movieObj);
     gridContainer.innerHTML = '';
 
@@ -968,6 +1006,12 @@ function buildCinemaSeatGrid(gridContainer, screenTop, screenBottom, totalSeats,
         const maxRows = isPremiumFormat ? 18 : 26;
         const totalRows = Math.min(1 + remainingRows, maxRows);
 
+        const isFourSection = isNormal2D3D && totalSeats > 290 && totalRows > 6;
+        const upperRows = totalRows - 2;
+        const sec2Start = isFourSection ? Math.ceil(upperRows / 3) : -1;
+        const sec3Start = isFourSection ? Math.ceil((upperRows * 2) / 3) : -1;
+        const basePriceLabel = (movieObj && movieObj.price !== undefined && movieObj.price !== null) ? `₹${movieObj.price}` : 'Standard';
+
         for (let r = 0; r < totalRows; r++) {
             if (isPremiumFormat && totalRows > 4 && r === Math.floor(totalRows / 2)) {
                 const walkwayDiv = document.createElement('div');
@@ -978,11 +1022,42 @@ function buildCinemaSeatGrid(gridContainer, screenTop, screenBottom, totalSeats,
                     <span class="walkway-line"></span>
                 `;
                 gridContainer.appendChild(walkwayDiv);
-            } else if (!isPremiumFormat && totalRows > 5 && r === totalRows - 2) {
-                const tierDiv = document.createElement('div');
-                tierDiv.className = 'seat-tier-divider';
-                tierDiv.innerHTML = `<span><i class="fa-solid fa-ticket"></i> CLASSIC / FRONT TIER</span>`;
-                gridContainer.appendChild(tierDiv);
+            } else if (isFourSection) {
+                if (r === 0) {
+                    const sec1Div = document.createElement('div');
+                    sec1Div.className = 'seat-tier-divider';
+                    sec1Div.innerHTML = `<span><i class="fa-solid fa-crown"></i> SECTION 1 &mdash; ${basePriceLabel}</span>`;
+                    gridContainer.appendChild(sec1Div);
+                } else if (r === sec2Start) {
+                    const sec2Div = document.createElement('div');
+                    sec2Div.className = 'seat-tier-divider';
+                    sec2Div.innerHTML = `<span><i class="fa-solid fa-chair"></i> SECTION 2 &mdash; ${basePriceLabel}</span>`;
+                    gridContainer.appendChild(sec2Div);
+                } else if (r === sec3Start) {
+                    const sec3Div = document.createElement('div');
+                    sec3Div.className = 'seat-tier-divider';
+                    sec3Div.innerHTML = `<span><i class="fa-solid fa-couch"></i> SECTION 3 &mdash; ${basePriceLabel}</span>`;
+                    gridContainer.appendChild(sec3Div);
+                } else if (r === totalRows - 2) {
+                    const sec4Div = document.createElement('div');
+                    sec4Div.className = 'seat-tier-divider classic-front-tier';
+                    sec4Div.innerHTML = `<span><i class="fa-solid fa-ticket"></i> SECTION 4 &bull; CLASSIC / FRONT TIER &mdash; ₹60</span>`;
+                    gridContainer.appendChild(sec4Div);
+                }
+            } else if (!isPremiumFormat && totalRows > 5) {
+                if (r === 0 && isNormal2D3D) {
+                    const mainDiv = document.createElement('div');
+                    mainDiv.className = 'seat-tier-divider';
+                    mainDiv.innerHTML = `<span><i class="fa-solid fa-couch"></i> EXECUTIVE / NORMAL TIER &mdash; ${basePriceLabel}</span>`;
+                    gridContainer.appendChild(mainDiv);
+                } else if (r === totalRows - 2) {
+                    const tierDiv = document.createElement('div');
+                    tierDiv.className = isNormal2D3D ? 'seat-tier-divider classic-front-tier' : 'seat-tier-divider';
+                    tierDiv.innerHTML = isNormal2D3D
+                        ? `<span><i class="fa-solid fa-ticket"></i> CLASSIC / FRONT TIER &mdash; ₹60</span>`
+                        : `<span><i class="fa-solid fa-ticket"></i> CLASSIC / FRONT TIER</span>`;
+                    gridContainer.appendChild(tierDiv);
+                }
             }
 
             const letter = getRowLetter(r);
@@ -1122,8 +1197,7 @@ function updateReceiptDisplay() {
     document.getElementById('summary-selected-seats').textContent = `Selected Seats: ${seatsText}`;
     document.getElementById('summary-ticket-count').textContent = `Total Tickets: ${state.selectedSeats.length}`;
 
-    const pricePerTicket = state.selectedMovie ? state.selectedMovie.price : 0;
-    const totalPrice = state.selectedSeats.length * pricePerTicket;
+    const totalPrice = calculateSeatsTotal(state.selectedSeats, state.selectedMovie);
     document.getElementById('summary-total-price').textContent = `₹${totalPrice}`;
 
     // Enable/disable confirm button
@@ -1159,7 +1233,7 @@ function handleConfirmBooking() {
     const dateStr = selectedSt ? selectedSt.show_date : 'N/A';
     const timeStr = selectedSt ? selectedSt.show_time : 'N/A';
     const seatsStr = state.selectedSeats.join(', ');
-    const price = state.selectedSeats.length * movie.price;
+    const price = calculateSeatsTotal(state.selectedSeats, movie);
 
     showModal({
         type: 'success',
@@ -1301,9 +1375,15 @@ async function loadBookings() {
                     show_date: booking.show_date,
                     show_time: booking.show_time,
                     seats: [],
+                    total_cost: 0,
                 };
             }
             groupedActive[key].seats.push(booking.seat_no);
+            const fallbackMovie = state.movies.find(m => m.id === booking.movie_id);
+            const seatPrice = (booking.price !== undefined && booking.price !== null)
+                ? Number(booking.price)
+                : getSeatPrice(booking.seat_no, fallbackMovie);
+            groupedActive[key].total_cost += seatPrice;
         });
 
         // Group Past/Expired Bookings by showtime_id
@@ -1318,9 +1398,15 @@ async function loadBookings() {
                     show_date: booking.show_date,
                     show_time: booking.show_time,
                     seats: [],
+                    total_cost: 0,
                 };
             }
             groupedPast[key].seats.push(booking.seat_no);
+            const fallbackMovie = state.movies.find(m => m.id === booking.movie_id);
+            const seatPrice = (booking.price !== undefined && booking.price !== null)
+                ? Number(booking.price)
+                : getSeatPrice(booking.seat_no, fallbackMovie);
+            groupedPast[key].total_cost += seatPrice;
         });
 
         // 1. Render Active Bookings
@@ -1349,7 +1435,7 @@ async function loadBookings() {
                 });
                 
                 const seatsStr = booking.seats.join(', ');
-                const totalCost = booking.seats.length * movie.price;
+                const totalCost = booking.total_cost || calculateSeatsTotal(booking.seats, movie);
 
                 const qrData = `Apex Cinemas Ticket: ${movie.name} | Seats: ${seatsStr} | Date: ${booking.show_date} | Time: ${booking.show_time} | Screen: ${movie.screen_no}`;
 
@@ -1427,7 +1513,7 @@ async function loadBookings() {
                 });
                 
                 const seatsStr = booking.seats.join(', ');
-                const totalCost = booking.seats.length * movie.price;
+                const totalCost = booking.total_cost || calculateSeatsTotal(booking.seats, movie);
 
                 card.innerHTML = `
                     <div class="panel-accent-bar accent-red"></div>
@@ -1568,19 +1654,14 @@ function createCancelSeatButton(seatNo, seatNum, stateVal, isElite = false) {
         seatBtn.title = `Your Seat ${seatNo} - Click to cancel`;
         seatBtn.setAttribute('aria-label', `Your Seat ${seatNo}, select to cancel`);
         seatBtn.onclick = () => selectSeatForCancellation(seatNo, seatBtn);
-    } else if (stateVal === 'others_booked') {
+    } else if (stateVal === 'others_booked' || stateVal === 'blocked') {
+        // Hide internal blocking from customers — display identically as an occupied/booked place
         seatBtn.classList.add('booked');
         seatBtn.textContent = '✕';
         seatBtn.style.opacity = '0.35';
         seatBtn.disabled = true;
-        seatBtn.title = `Seat ${seatNo} (Reserved by someone else)`;
-        seatBtn.setAttribute('aria-label', `Seat ${seatNo}, reserved`);
-    } else if (stateVal === 'blocked') {
-        seatBtn.classList.add('seat-blocked', 'user-locked');
-        seatBtn.innerHTML = '<i class="fa-solid fa-ban"></i>';
-        seatBtn.disabled = true;
-        seatBtn.title = `Seat ${seatNo} (Blocked by Theatre Management)`;
-        seatBtn.setAttribute('aria-label', `Seat ${seatNo}, blocked`);
+        seatBtn.title = `Seat ${seatNo} (Booked)`;
+        seatBtn.setAttribute('aria-label', `Seat ${seatNo}, occupied`);
     } else {
         seatBtn.classList.add('seat-available');
         seatBtn.style.opacity = '0.2';
@@ -1622,8 +1703,10 @@ function updateCancellationDisplay() {
     document.getElementById('cancel-summary-seats').textContent = `Selected to Cancel: ${seatsText}`;
     document.getElementById('cancel-summary-ticket-count').textContent = `Total to Cancel: ${state.seatsSelectedForCancel.length}`;
 
-    const refundPerTicket = Math.max(0, state.cancelMoviePrice - 40);
-    const totalRefund = state.seatsSelectedForCancel.length * refundPerTicket;
+    const totalRefund = state.seatsSelectedForCancel.reduce((sum, s) => {
+        const seatPrice = state.selectedMovie ? getSeatPrice(s, state.selectedMovie) : state.cancelMoviePrice;
+        return sum + Math.max(0, seatPrice - 40);
+    }, 0);
     document.getElementById('cancel-summary-refund').textContent = `₹${totalRefund}`;
 
     // Enable/disable cancellation button
@@ -1655,8 +1738,10 @@ function handleConfirmCancellation() {
     if (state.seatsSelectedForCancel.length === 0 || !state.cancelShowtimeId) return;
 
     const seatsStr = state.seatsSelectedForCancel.join(', ');
-    const refundPerTicket = Math.max(0, state.cancelMoviePrice - 40);
-    const totalRefund = state.seatsSelectedForCancel.length * refundPerTicket;
+    const totalRefund = state.seatsSelectedForCancel.reduce((sum, s) => {
+        const seatPrice = state.selectedMovie ? getSeatPrice(s, state.selectedMovie) : state.cancelMoviePrice;
+        return sum + Math.max(0, seatPrice - 40);
+    }, 0);
 
     showModal({
         type: 'danger',
@@ -2388,6 +2473,7 @@ function updateAdminSeatPreview() {
     const formatEl = document.getElementById('admin-movie-format');
     const screenEl = document.getElementById('admin-movie-screen');
     const titleEl = document.getElementById('admin-movie-title');
+    const priceEl = document.getElementById('admin-movie-price');
 
     const emptyState = document.getElementById('admin-preview-empty-state');
     const gridWrapper = document.getElementById('admin-preview-grid-wrapper');
@@ -2405,6 +2491,7 @@ function updateAdminSeatPreview() {
     if (!seatsEl || !gridContainer || !emptyState || !gridWrapper) return;
 
     const rawSeats = parseInt(seatsEl.value, 10);
+    const rawPrice = priceEl ? parseInt(priceEl.value, 10) : NaN;
     const fmt = (formatEl && formatEl.value) ? formatEl.value.trim() : '2D';
     const scr = (screenEl && screenEl.value) ? screenEl.value.trim() : '';
     const title = (titleEl && titleEl.value) ? titleEl.value.trim() : (state.editingMovieId ? 'Selected Movie' : 'New Movie');
@@ -2412,7 +2499,8 @@ function updateAdminSeatPreview() {
     const draftMovie = {
         name: title || 'New Movie',
         screening_format: fmt || '2D',
-        screen_no: scr
+        screen_no: scr,
+        price: (!isNaN(rawPrice) && rawPrice > 0) ? rawPrice : 150
     };
     const isPremium = isImaxTypeFormat(draftMovie);
     const effectiveInput = (!rawSeats || rawSeats < 10) ? (isPremium ? 144 : 0) : rawSeats;
@@ -2432,6 +2520,7 @@ function updateAdminSeatPreview() {
     }
 
     const normSeats = getNormalizedTotalSeats(effectiveInput, draftMovie);
+    draftMovie.seats_available = normSeats;
     const validSeats = getValidSeatsForMovie(normSeats, draftMovie);
     const validSet = new Set(validSeats);
 
@@ -2468,7 +2557,15 @@ function updateAdminSeatPreview() {
     const lastRowLetter = lastSeat.replace(/[0-9]/g, '');
     let layoutLabel = 'Compact Vertical (5-5, Top Screen)';
     if (normSeats > 100 || isPremium) {
-        layoutLabel = isPremium ? 'IMAX Layout (3-14-3, Row R max)' : 'Normal Lengthy Layout (4-8-4)';
+        if (isPremium) {
+            layoutLabel = 'IMAX Layout (3-14-3, Row R max)';
+        } else if (isNormal2D3DFormat(draftMovie)) {
+            layoutLabel = normSeats > 290
+                ? 'Normal 4-Section Layout (4-8-4, Sec 4 Front ₹60)'
+                : 'Normal Lengthy Layout (4-8-4, Front ₹60)';
+        } else {
+            layoutLabel = 'Normal Lengthy Layout (4-8-4)';
+        }
     }
 
     if (summaryBar && summaryText) {
@@ -2538,6 +2635,8 @@ function initAdminFormatCapacityHelper() {
 
     if (screenInput) screenInput.addEventListener('input', updateAdminSeatPreview);
     if (titleInput) titleInput.addEventListener('input', updateAdminSeatPreview);
+    const priceInput = document.getElementById('admin-movie-price');
+    if (priceInput) priceInput.addEventListener('input', updateAdminSeatPreview);
 }
 
 // Global page load trigger

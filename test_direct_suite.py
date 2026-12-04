@@ -92,7 +92,7 @@ try:
     # Showtimes
     showtimes = main.get_movie_showtimes(m_id, db)
     check(f"get_movie_showtimes({m_id}) returns active showtimes", isinstance(showtimes, list) and len(showtimes) > 0, f"{len(showtimes)} showtimes")
-    st_id = showtimes[0]["id"]
+    st_id = showtimes[-1]["id"]
 
     # Seat Map
     seat_data = main.get_showtime_seats(st_id, db)
@@ -443,6 +443,77 @@ try:
 finally:
     try:
         next(db_gen9)
+    except StopIteration:
+        pass
+
+# ─────────────────────────────────────────────────────────────────
+# 10. CLASSIC FRONT TIER (₹60) & 4-SECTION 2D/3D (> 290) PRICING
+# ─────────────────────────────────────────────────────────────────
+print("\n[SECTION 10] CLASSIC FRONT TIER (₹60) & 4-SECTION PRICING TESTS")
+
+check("2D 164 seats: Row A stays base price 200", main.get_seat_price("A1", 200, 164, "2D") == 200)
+check("2D 164 seats: Row I (last 2 rows) is ₹60", main.get_seat_price("I1", 200, 164, "2D") == 60)
+check("2D 164 seats: Row J (front row) is ₹60", main.get_seat_price("J5", 200, 164, "2D") == 60)
+check("3D 324 seats (>290, 4 sections): Sections 1-3 rows A/G/N stay base price 220",
+      main.get_seat_price("A1", 220, 324, "3D") == 220
+      and main.get_seat_price("G4", 220, 324, "3D") == 220
+      and main.get_seat_price("N8", 220, 324, "3D") == 220)
+check("3D 324 seats (>290, 4 sections): Section 4 rows S & T are ₹60",
+      main.get_seat_price("S1", 220, 324, "3D") == 60
+      and main.get_seat_price("T10", 220, 324, "3D") == 60)
+check("2D compact <=100 seats (80): last row stays base price 200", main.get_seat_price("H5", 200, 80, "2D") == 200)
+check("IMAX 144 seats: front/back rows stay base price 350", main.get_seat_price("G1", 350, 144, "IMAX") == 350)
+
+db_gen10 = main.get_db()
+db10 = next(db_gen10)
+tier_mov_id = f"MOV_TIER_{int(time.time())}"
+try:
+    tier_movie = main.MovieCreate(
+        id=tier_mov_id,
+        name="Tiered Pricing Epic",
+        genre="Action",
+        language="English",
+        price=220,
+        seats_available=324,
+        screen_no="AUDI 9",
+        screening_format="3D",
+        duration="2h 30m",
+        blocked_seats=[]
+    )
+    main.add_movie(tier_movie, db10)
+    sts_tier = main.get_movie_showtimes(tier_mov_id, db10)
+    st_tier_id = sts_tier[-1]["id"]
+    uid_tier = f"U_TIER_{int(time.time())}"
+
+    mixed_book = main.book_seats(
+        st_tier_id,
+        main.BookSeatsRequest(user_name="TierTester", user_id=uid_tier, seats=["A1", "T1"]),
+        db10
+    )
+    check("Mixed A1 (₹220) + T1 (₹60) booking returns total_price 280", mixed_book["total_price"] == 280, str(mixed_book))
+
+    user_bookings = main.get_bookings(user_id=uid_tier, db=db10)
+    price_by_seat = {b["seat_no"]: b["price"] for b in user_bookings if b["showtime_id"] == st_tier_id}
+    check("GET /bookings returns per-seat prices {A1: 220, T1: 60}", price_by_seat == {"A1": 220, "T1": 60}, str(price_by_seat))
+
+    cancel_front = main.cancel_seats(
+        st_tier_id,
+        main.CancelSeatRequest(seat_no="T1"),
+        db10
+    )
+    check("Cancelling Classic Front Tier ₹60 seat T1 refunds ₹20 (60 - 40)", cancel_front["refund_amount"] == 20, str(cancel_front))
+
+    cancel_upper = main.cancel_seats(
+        st_tier_id,
+        main.CancelSeatRequest(seat_no="A1"),
+        db10
+    )
+    check("Cancelling Section 1 ₹220 seat A1 refunds ₹180 (220 - 40)", cancel_upper["refund_amount"] == 180, str(cancel_upper))
+
+    main.delete_movie(tier_mov_id, db10)
+finally:
+    try:
+        next(db_gen10)
     except StopIteration:
         pass
 

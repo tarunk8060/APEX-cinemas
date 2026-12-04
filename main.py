@@ -963,6 +963,38 @@ def get_active_booked_seats_for_movie(cursor, movie_id: str) -> set:
     rows = cursor.fetchall()
     return {r["seat_no"] if isinstance(r, dict) else r[0] for r in rows}
 
+def get_seat_price(seat_no: str, base_price: int, seats_available: int, screening_format: Optional[str]) -> int:
+    """
+    Calculate seat ticket price:
+    - For normal 2D and 3D halls (> 100 seats), the last 2 Classic Front Tier rows are ₹60.
+    - For > 290 seats in 2D/3D, Sections 1-3 use base_price and Section 4 (last 2 rows) uses ₹60.
+    - All other seats/formats use base_price.
+    """
+    fmt = (screening_format or "2D").strip().upper()
+    if fmt not in ("2D", "3D"):
+        return base_price
+
+    norm_seats = normalize_seat_capacity(seats_available, fmt)
+    if norm_seats <= 100:
+        return base_price
+
+    remaining = max(0, norm_seats - 20)
+    remaining_rows = (remaining + 15) // 16 if remaining > 0 else 0
+    total_rows = min(1 + remaining_rows, 26)
+    if total_rows <= 5:
+        return base_price
+
+    m = re.match(r"^([A-Z]+)", str(seat_no).strip().upper())
+    if not m:
+        return base_price
+    row_letters = m.group(1)
+    if len(row_letters) != 1:
+        return base_price
+    row_idx = ord(row_letters) - ord("A")
+    if row_idx >= (total_rows - 2):
+        return 60
+    return base_price
+
 def parse_seat_input(seat_input: str) -> List[str]:
     seat_input = seat_input.upper().strip()
     if not seat_input:
@@ -1458,7 +1490,7 @@ def book_seats(showtime_id: int, request: BookSeatsRequest, db=Depends(get_db)):
     cursor = get_cursor(db)
 
     cursor.execute(
-        f"SELECT s.movie_id, m.seats_available, m.screening_format, m.blocked_seats "
+        f"SELECT s.movie_id, m.seats_available, m.screening_format, m.blocked_seats, m.price "
         f"FROM showtimes s JOIN movies m ON s.movie_id = m.id WHERE s.id = {PH}",
         (showtime_id,)
     )
@@ -1467,6 +1499,7 @@ def book_seats(showtime_id: int, request: BookSeatsRequest, db=Depends(get_db)):
         raise HTTPException(status_code=404, detail="Showtime not found")
 
     movie_id = row["movie_id"]
+    base_price = row.get("price", 0) if isinstance(row, dict) else row["price"]
     fmt = row.get("screening_format") if isinstance(row, dict) else row["screening_format"]
     seat_count = normalize_seat_capacity(row["seats_available"], fmt)
     valid_seats = set(get_seat_names(seat_count, fmt))
@@ -1521,7 +1554,14 @@ def book_seats(showtime_id: int, request: BookSeatsRequest, db=Depends(get_db)):
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Database error during booking: {e}")
 
-    return {"message": "Booking successful", "showtime_id": showtime_id, "movie_id": movie_id, "booked_seats": requested_seats}
+    total_price = sum(get_seat_price(s, base_price, seat_count, fmt) for s in requested_seats)
+    return {
+        "message": "Booking successful",
+        "showtime_id": showtime_id,
+        "movie_id": movie_id,
+        "booked_seats": requested_seats,
+        "total_price": total_price
+    }
 
 # 6.1 Book seats (Legacy)
 @app.post("/movies/{movie_id}/book")
@@ -1542,7 +1582,7 @@ def cancel_seats(showtime_id: int, request: CancelSeatRequest, db=Depends(get_db
     seat_no = request.seat_no.upper().strip()
 
     cursor.execute(
-        f"SELECT b.showtime_id, s.show_date, s.show_time, m.price "
+        f"SELECT b.showtime_id, s.show_date, s.show_time, m.price, m.seats_available, m.screening_format "
         f"FROM booked_seats b "
         f"JOIN showtimes s ON b.showtime_id = s.id "
         f"JOIN movies m ON s.movie_id = m.id "
@@ -1560,7 +1600,9 @@ def cancel_seats(showtime_id: int, request: CancelSeatRequest, db=Depends(get_db
         "showtime_id": row[0],
         "show_date": row[1],
         "show_time": row[2],
-        "price": row[3]
+        "price": row[3],
+        "seats_available": row[4],
+        "screening_format": row[5]
     }
 
     import datetime
@@ -1587,7 +1629,7 @@ def cancel_seats(showtime_id: int, request: CancelSeatRequest, db=Depends(get_db
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Database error during cancellation: {e}")
 
-    price = r.get("price", 0)
+    price = get_seat_price(seat_no, r.get("price", 0), r.get("seats_available", 0), r.get("screening_format"))
     refund_amount = max(0, price - 40)
     return {
         "message": f"Booking cancelled successfully. Refund of ₹{refund_amount} processed after ₹40 deduction.",
@@ -1618,7 +1660,7 @@ def get_bookings(user_name: Optional[str] = None, user_id: Optional[str] = None,
     # 1. Fetch Active Bookings
     query_active = (
         "SELECT b.showtime_id, s.movie_id, m.name as movie_name, s.show_date, s.show_time, "
-        "       b.seat_no, b.user_name, b.user_id, m.price "
+        "       b.seat_no, b.user_name, b.user_id, m.price, m.seats_available, m.screening_format "
         "FROM booked_seats b "
         "JOIN showtimes s ON b.showtime_id = s.id "
         "JOIN movies m ON s.movie_id = m.id"
@@ -1641,6 +1683,7 @@ def get_bookings(user_name: Optional[str] = None, user_id: Optional[str] = None,
     final_active = []
     final_past = []
     for r in active_rows:
+        r["price"] = get_seat_price(r["seat_no"], r.get("price", 0), r.get("seats_available", 0), r.get("screening_format"))
         show_date_str = r["show_date"]
         show_time_str = r["show_time"]
         try:
@@ -1659,7 +1702,7 @@ def get_bookings(user_name: Optional[str] = None, user_id: Optional[str] = None,
     # 2. Fetch Past/Expired Bookings
     query_past = (
         "SELECT b.showtime_id, s.movie_id, m.name as movie_name, s.show_date, s.show_time, "
-        "       b.seat_no, b.user_name, b.user_id, m.price "
+        "       b.seat_no, b.user_name, b.user_id, m.price, m.seats_available, m.screening_format "
         "FROM past_bookings b "
         "JOIN showtimes s ON b.showtime_id = s.id "
         "JOIN movies m ON s.movie_id = m.id"
@@ -1673,6 +1716,7 @@ def get_bookings(user_name: Optional[str] = None, user_id: Optional[str] = None,
     cursor.execute(query_past, tuple(params))
     past_rows = [dict(row) for row in cursor.fetchall()]
     for r in past_rows:
+        r["price"] = get_seat_price(r["seat_no"], r.get("price", 0), r.get("seats_available", 0), r.get("screening_format"))
         r["is_expired"] = True
 
     return final_active + final_past + past_rows

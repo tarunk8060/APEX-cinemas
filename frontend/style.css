@@ -3065,6 +3065,24 @@ body:not(.light-theme) input:-webkit-autofill:focus {
     background: var(--border-color);
 }
 
+.seat-tier-divider.classic-front-tier {
+    color: var(--emerald-green);
+}
+
+.seat-tier-divider.classic-front-tier::before,
+.seat-tier-divider.classic-front-tier::after {
+    background: rgba(0, 230, 118, 0.35);
+}
+
+.light-theme .seat-tier-divider.classic-front-tier {
+    color: #16a34a !important;
+}
+
+.light-theme .seat-tier-divider.classic-front-tier::before,
+.light-theme .seat-tier-divider.classic-front-tier::after {
+    background: rgba(22, 163, 74, 0.35) !important;
+}
+
 /* -------------------------------------------------------------
    SOFT SLATE / PREMIUM CINEMA UI — LIGHT THEME SPECIFICATION
    ------------------------------------------------------------- */
