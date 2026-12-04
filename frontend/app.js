@@ -968,7 +968,9 @@ function createSeatButton(seatNo, seatNum, bookedById, isElite = false) {
 function getNormalizedTotalSeats(totalSeats, movie = state.selectedMovie) {
     totalSeats = parseInt(totalSeats, 10) || 0;
     if (totalSeats <= 0) return 0;
-    const isPremium = isImaxTypeFormat(movie);
+    const isStrict = isStrictImaxTypeFormat(movie);
+    if (isStrict && totalSeats <= 100) totalSeats = 144;
+    const isPremium = isImaxTypeFormat(movie, totalSeats);
     if (totalSeats > 100 || isPremium) {
         if (movie && !isPremium) {
             // Normal wide & lengthy (2D, 3D, ScreenX > 100): Row A = 20, Rows B-Z = 16/row (4-8-4), max 420
@@ -978,7 +980,7 @@ function getNormalizedTotalSeats(totalSeats, movie = state.selectedMovie) {
             if (rem === 0) return totalSeats;
             return Math.min(420, totalSeats + (16 - rem));
         }
-        // IMAX / 4DX / Dolby Cinema / P[XL]: Row A (24 seats), Rows B-R (20 seats each), max 364 seats
+        // IMAX / 4DX (>100) / Dolby Cinema / P[XL]: Row A (24 seats), Rows B-R (20 seats each), max 364 seats
         if (totalSeats <= 24) return 24;
         if (totalSeats >= 364) return 364;
         const remaining = totalSeats - 24;
@@ -993,11 +995,30 @@ function getNormalizedTotalSeats(totalSeats, movie = state.selectedMovie) {
     }
 }
 
-function isImaxTypeFormat(movie) {
+function isStrictImaxTypeFormat(movie) {
     if (!movie) return false;
     const fmt = (movie.screening_format || '').toUpperCase();
     const scr = (movie.screen_no || '').toUpperCase();
-    return ['IMAX', '4DX', 'DOLBY', 'P[XL]', 'PXL'].some(k => fmt.includes(k) || scr.includes(k));
+    return ['IMAX', 'DOLBY', 'P[XL]', 'PXL'].some(k => fmt.includes(k) || scr.includes(k));
+}
+
+function is4dxFormat(movie) {
+    if (!movie) return false;
+    const fmt = (movie.screening_format || '').toUpperCase();
+    const scr = (movie.screen_no || '').toUpperCase();
+    return fmt.includes('4DX') || scr.includes('4DX');
+}
+
+function isImaxTypeFormat(movie, seatsOverride = null) {
+    if (!movie) return false;
+    if (isStrictImaxTypeFormat(movie)) return true;
+    if (is4dxFormat(movie)) {
+        const raw = seatsOverride !== null ? seatsOverride : movie.seats_available;
+        const num = parseInt(raw, 10);
+        // 4DX uses IMAX layout when > 100 seats, and normal compact layout when <= 100
+        return isNaN(num) ? true : num > 100;
+    }
+    return false;
 }
 
 function isNormal2D3DFormat(movie) {
@@ -1035,9 +1056,9 @@ function calculateSeatsTotal(seats, movie = state.selectedMovie) {
 }
 
 function buildCinemaSeatGrid(gridContainer, screenTop, screenBottom, totalSeats, seatStatesMap, btnFactory, movieObj = state.selectedMovie) {
-    const isPremiumFormat = isImaxTypeFormat(movieObj);
     const isNormal2D3D = isNormal2D3DFormat(movieObj);
     totalSeats = getNormalizedTotalSeats(totalSeats, movieObj);
+    const isPremiumFormat = isImaxTypeFormat(movieObj, totalSeats);
     gridContainer.innerHTML = '';
 
     const isWide = totalSeats > 100 || isPremiumFormat;
@@ -2245,8 +2266,9 @@ async function handleNewMovieSubmit(e) {
         return;
     }
 
-    // Check if IMAX / 4DX / Dolby Cinema / P[XL]: give constant 144 capacity if input is <= 100 or empty
-    if (isImaxTypeFormat({ screening_format: formatInput, screen_no: screenInput })) {
+    // Strict IMAX / Dolby Cinema / P[XL] default to constant 144 capacity if input is <= 100 or empty;
+    // 4DX preserves <= 100 (normal compact layout) vs > 100 (IMAX layout)
+    if (isStrictImaxTypeFormat({ screening_format: formatInput, screen_no: screenInput })) {
         if (!seatsInput || seatsInput <= 100) {
             seatsInput = 144;
         }
@@ -2403,8 +2425,8 @@ function sortSeatCodesNaturally(codes) {
 }
 
 function getValidSeatsForMovie(totalSeats, movieObj) {
-    const isPremium = isImaxTypeFormat(movieObj);
     const normSeats = getNormalizedTotalSeats(totalSeats, movieObj);
+    const isPremium = isImaxTypeFormat(movieObj, normSeats);
     const valid = [];
     if (normSeats <= 0) return valid;
 
@@ -2555,8 +2577,8 @@ function updateAdminSeatPreview() {
         screen_no: scr,
         price: (!isNaN(rawPrice) && rawPrice > 0) ? rawPrice : 150
     };
-    const isPremium = isImaxTypeFormat(draftMovie);
-    const effectiveInput = (!rawSeats || rawSeats < 10) ? (isPremium ? 144 : 0) : rawSeats;
+    const isStrict = isStrictImaxTypeFormat(draftMovie);
+    const effectiveInput = (!rawSeats || rawSeats < 10) ? (isStrict ? 144 : 0) : rawSeats;
 
     if (effectiveInput < 10) {
         emptyState.classList.remove('hidden');
@@ -2574,6 +2596,7 @@ function updateAdminSeatPreview() {
 
     const normSeats = getNormalizedTotalSeats(effectiveInput, draftMovie);
     draftMovie.seats_available = normSeats;
+    const isPremium = isImaxTypeFormat(draftMovie, normSeats);
     const validSeats = getValidSeatsForMovie(normSeats, draftMovie);
     const validSet = new Set(validSeats);
 
@@ -2667,22 +2690,33 @@ function initAdminFormatCapacityHelper() {
 
     if (!formatSelect || !seatsInput) return;
 
-    formatSelect.addEventListener('change', () => {
-        if (isImaxTypeFormat({ screening_format: formatSelect.value, screen_no: screenInput ? screenInput.value : '' })) {
-            if (!seatsInput.value || parseInt(seatsInput.value, 10) <= 100) {
-                seatsInput.value = '144'; // Constant IMAX / 4DX / Dolby / P[XL] capacity
+    function refreshAdminCapacityHint(autoFillStrict = false) {
+        const draft = { screening_format: formatSelect.value, screen_no: screenInput ? screenInput.value : '' };
+        if (isStrictImaxTypeFormat(draft)) {
+            if (autoFillStrict && (!seatsInput.value || parseInt(seatsInput.value, 10) <= 100)) {
+                seatsInput.value = '144'; // Constant IMAX / Dolby / P[XL] capacity
             }
-            if (hint) hint.classList.remove('hidden');
+            if (hint) {
+                hint.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> IMAX / Dolby / P[XL] constant capacity: 144 seats (Row A: 24 Elite + 6 rows × 20 seats)';
+                hint.classList.remove('hidden');
+            }
+        } else if (is4dxFormat(draft)) {
+            if (hint) {
+                hint.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> 4DX adaptive layout: ≤ 100 seats uses Normal compact layout (10/row) &bull; &gt; 100 seats uses IMAX layout (3-14-3, Row R max)';
+                hint.classList.remove('hidden');
+            }
         } else {
             if (hint) hint.classList.add('hidden');
         }
+    }
+
+    formatSelect.addEventListener('change', () => {
+        refreshAdminCapacityHint(true);
         updateAdminSeatPreview();
     });
 
     seatsInput.addEventListener('input', () => {
-        if (isImaxTypeFormat({ screening_format: formatSelect.value, screen_no: screenInput ? screenInput.value : '' }) && hint) {
-            hint.classList.remove('hidden');
-        }
+        refreshAdminCapacityHint(false);
         updateAdminSeatPreview();
     });
 

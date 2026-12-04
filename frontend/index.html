@@ -16,7 +16,7 @@
         rel="stylesheet">
     <!-- FontAwesome for cinematic iconography -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=24">
+    <link rel="stylesheet" href="style.css?v=25">
 </head>
 
 <body class="dark-theme">
@@ -525,8 +525,8 @@
                             </div>
                             <div class="form-group">
                                 <input type="number" id="admin-movie-seats"
-                                    placeholder="Total Seats Capacity (e.g. 144 for IMAX/4DX/Dolby, 100 or 204 for 2D/3D)" min="10" required>
-                                <small id="admin-imax-seats-hint" class="admin-form-hint hidden"><i class="fa-solid fa-wand-magic-sparkles"></i> IMAX / 4DX / Dolby / P[XL] constant capacity: 144 seats (Row A: 24 Elite + 6 rows × 20 seats)</small>
+                                    placeholder="Total Seats Capacity (e.g. 144 for IMAX/Dolby, ≤100 or 144 for 4DX, 100/204 for 2D/3D)" min="10" required>
+                                <small id="admin-imax-seats-hint" class="admin-form-hint hidden"><i class="fa-solid fa-wand-magic-sparkles"></i> IMAX / Dolby / P[XL] constant capacity: 144 seats (Row A: 24 Elite + 6 rows × 20 seats)</small>
                                 <div id="admin-live-seat-summary-bar" class="admin-live-seat-summary hidden">
                                     <span id="admin-live-seat-summary-text"></span>
                                     <button type="button" class="admin-scroll-preview-btn" onclick="scrollToAdminSeatPreview()">
@@ -606,8 +606,8 @@
                                     </div>
                                 </div>
                                 <div class="seating-info-col">
-                                    <div class="seating-col-badge imax-badge"><i class="fa-solid fa-film"></i> IMAX / 4DX / Dolby / P[XL]</div>
-                                    <p class="seating-col-desc">IMAX wide-center layout (3-14-3) • Row A: 24 • Middle walkway • Capped at Row R (18 rows max) • Curved bottom screen</p>
+                                    <div class="seating-col-badge imax-badge"><i class="fa-solid fa-film"></i> IMAX / Dolby / P[XL] &amp; 4DX (&gt;100)</div>
+                                    <p class="seating-col-desc">IMAX wide-center layout (3-14-3) • Row A: 24 • Capped at Row R • Curved bottom screen. (<strong>4DX ≤ 100</strong> uses compact normal layout 10/row)</p>
                                     <div class="seating-col-numbers">
                                         <span class="seat-badge">124</span>
                                         <span class="seat-badge highlight-imax" title="Recommended Standard IMAX Capacity">144 (Standard)</span>
@@ -872,7 +872,7 @@
         </div>
     </div>
 
-    <script src="app.js?v=24"></script>
+    <script src="app.js?v=25"></script>
 </body>
 
 </html>

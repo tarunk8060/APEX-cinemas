@@ -463,6 +463,10 @@ check("3D 324 seats (>290, 4 sections): Section 4 rows S & T are ₹60",
       and main.get_seat_price("T10", 220, 324, "3D") == 60)
 check("2D compact <=100 seats (80): last row stays base price 200", main.get_seat_price("H5", 200, 80, "2D") == 200)
 check("IMAX 144 seats: front/back rows stay base price 350", main.get_seat_price("G1", 350, 144, "IMAX") == 350)
+check("4DX <= 100 seats (80): uses compact normal capacity 80 (not forced to 144)", main.normalize_seat_capacity(80, "4DX") == 80 and main.get_seat_names(80, "4DX")[-1] == "H10")
+check("4DX == 100 seats: uses compact normal capacity 100 (ends at J10)", main.normalize_seat_capacity(100, "4DX") == 100 and main.get_seat_names(100, "4DX")[-1] == "J10")
+check("4DX > 100 seats (140 -> 144): uses IMAX layout (Row A = 24, ends at G20)", main.normalize_seat_capacity(140, "4DX") == 144 and main.get_seat_names(140, "4DX")[23] == "A24" and main.get_seat_names(140, "4DX")[-1] == "G20")
+check("4DX price does not apply ₹60 Classic tier on 144 seats", main.get_seat_price("G1", 320, 144, "4DX") == 320)
 
 db_gen10 = main.get_db()
 db10 = next(db_gen10)

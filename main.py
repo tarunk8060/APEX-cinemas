@@ -782,23 +782,41 @@ class CreateAdminRequest(BaseModel):
 # ─────────────────────────────────────────────────────────────────
 # SEAT HELPERS
 # ─────────────────────────────────────────────────────────────────
-def is_imax_type_format(screening_format: Optional[str]) -> bool:
+def is_strict_imax_format(screening_format: Optional[str]) -> bool:
     if not screening_format:
         return False
     fmt = str(screening_format).upper()
-    return any(k in fmt for k in ("IMAX", "4DX", "DOLBY", "P[XL]", "PXL"))
+    return any(k in fmt for k in ("IMAX", "DOLBY", "P[XL]", "PXL"))
+
+def is_4dx_format(screening_format: Optional[str]) -> bool:
+    if not screening_format:
+        return False
+    return "4DX" in str(screening_format).upper()
+
+def is_imax_type_format(screening_format: Optional[str], seats: Optional[int] = None) -> bool:
+    if is_strict_imax_format(screening_format):
+        return True
+    if is_4dx_format(screening_format):
+        if seats is None:
+            return True
+        try:
+            return int(seats) > 100
+        except (ValueError, TypeError):
+            return True
+    return False
 
 def normalize_seat_capacity(seats: int, screening_format: Optional[str] = None) -> int:
     try:
         seats = int(seats)
     except (ValueError, TypeError):
         seats = 0
-    is_premium = is_imax_type_format(screening_format)
-    if is_premium and seats <= 100:
+    is_strict = is_strict_imax_format(screening_format)
+    if is_strict and seats <= 100:
         seats = 144
     if seats <= 0:
         return 0
 
+    is_premium = is_imax_type_format(screening_format, seats)
     if seats > 100 or is_premium:
         if screening_format is not None and not is_premium:
             # Normal wide & lengthy layout (2D, 3D, ScreenX > 100):
@@ -862,7 +880,7 @@ def get_seat_names(seat_count: int, screening_format: Optional[str] = None) -> L
     seat_count = normalize_seat_capacity(seat_count, screening_format)
     rows = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     seats = []
-    is_premium = is_imax_type_format(screening_format)
+    is_premium = is_imax_type_format(screening_format, seat_count)
     if seat_count > 100 or is_premium:
         if screening_format is not None and not is_premium:
             # Normal wide & lengthy (2D, 3D, ScreenX > 100): Row A = 20, Rows B-Z = 16/row
