@@ -281,6 +281,14 @@ def init_db():
             except Exception:
                 conn.rollback()
 
+        cur.execute("SELECT column_name FROM information_schema.columns WHERE table_name='movies' AND column_name='blocked_seats'")
+        if not cur.fetchone():
+            try:
+                cur.execute("ALTER TABLE movies ADD COLUMN blocked_seats TEXT DEFAULT '[]'")
+                conn.commit()
+            except Exception:
+                conn.rollback()
+
         # Check if booked_seats needs migration
         cur.execute("SELECT column_name FROM information_schema.columns WHERE table_name='booked_seats' AND column_name='movie_id'")
         if cur.fetchone():
@@ -446,6 +454,13 @@ def init_db():
             if "screening_format" not in cols:
                 try:
                     cursor.execute("ALTER TABLE movies ADD COLUMN screening_format TEXT DEFAULT '2D'")
+                    conn.commit()
+                except Exception:
+                    pass
+
+            if "blocked_seats" not in cols:
+                try:
+                    cursor.execute("ALTER TABLE movies ADD COLUMN blocked_seats TEXT DEFAULT '[]'")
                     conn.commit()
                 except Exception:
                     pass
@@ -688,6 +703,7 @@ class MovieBase(BaseModel):
     age_rating: Optional[str] = Field("U", json_schema_extra={"example": "U"})
     duration: Optional[str] = Field("2h 30m", json_schema_extra={"example": "2h 45m"})
     screening_format: Optional[str] = Field("2D", json_schema_extra={"example": "IMAX"})
+    blocked_seats: Optional[List[str]] = Field(default_factory=list, json_schema_extra={"example": ["C5", "C6"]})
 
 class MovieCreate(MovieBase):
     show_timings: Optional[str] = Field(None, json_schema_extra={"example": "02:30 PM, 06:30 PM"})
@@ -704,6 +720,10 @@ class MovieUpdate(BaseModel):
     duration: Optional[str] = None
     screening_format: Optional[str] = None
     show_timings: Optional[str] = None
+    blocked_seats: Optional[List[str]] = None
+
+class BlockedSeatsUpdateRequest(BaseModel):
+    blocked_seats: List[str] = Field(default_factory=list, json_schema_extra={"example": ["C5", "C6"]})
 
 class RecommendationResponse(BaseModel):
     title: str
@@ -891,6 +911,58 @@ def get_seat_names(seat_count: int, screening_format: Optional[str] = None) -> L
             seats.append(f"{row}{seat_num}")
     return seats
 
+def parse_blocked_seats_json(raw_val) -> List[str]:
+    """Decode blocked_seats JSON column safely into an uppercase list of seat codes."""
+    import json
+    if not raw_val:
+        return []
+    if isinstance(raw_val, list):
+        return [str(s).strip().upper() for s in raw_val if str(s).strip()]
+    try:
+        parsed = json.loads(raw_val)
+        if isinstance(parsed, list):
+            return [str(s).strip().upper() for s in parsed if str(s).strip()]
+    except Exception:
+        pass
+    return []
+
+def normalize_blocked_seats_list(seats_list: Optional[List[str]], valid_seat_set: set) -> List[str]:
+    """Deduplicate, validate against auditorium seats, and sort blocked seats naturally."""
+    if not seats_list:
+        return []
+    seen = set()
+    cleaned = []
+    for raw in seats_list:
+        code = str(raw).strip().upper()
+        if code and code in valid_seat_set and code not in seen:
+            seen.add(code)
+            cleaned.append(code)
+
+    def seat_sort_key(code: str):
+        m = re.match(r"^([A-Z]+)(\d+)$", code)
+        if not m:
+            return (0, code, 0)
+        return (len(m.group(1)), m.group(1), int(m.group(2)))
+
+    return sorted(cleaned, key=seat_sort_key)
+
+def format_movie_row(row) -> dict:
+    """Convert DB movie row into JSON-serializable dict with parsed blocked_seats."""
+    d = dict(row)
+    d["blocked_seats"] = parse_blocked_seats_json(d.get("blocked_seats"))
+    return d
+
+def get_active_booked_seats_for_movie(cursor, movie_id: str) -> set:
+    """Return set of seat numbers currently reserved by customers across all showtimes of a movie."""
+    cursor.execute(
+        f"SELECT DISTINCT b.seat_no FROM booked_seats b "
+        f"JOIN showtimes s ON b.showtime_id = s.id "
+        f"WHERE s.movie_id = {PH}",
+        (movie_id,)
+    )
+    rows = cursor.fetchall()
+    return {r["seat_no"] if isinstance(r, dict) else r[0] for r in rows}
+
 def parse_seat_input(seat_input: str) -> List[str]:
     seat_input = seat_input.upper().strip()
     if not seat_input:
@@ -959,10 +1031,10 @@ def read_favicon_ico():
 def list_movies(db=Depends(get_db)):
     cursor = get_cursor(db)
     cursor.execute(
-        "SELECT id, name, genre, language, price, seats_available, screen_no, image_url, age_rating, duration, screening_format FROM movies"
+        "SELECT id, name, genre, language, price, seats_available, screen_no, image_url, age_rating, duration, screening_format, blocked_seats FROM movies"
     )
     rows = cursor.fetchall()
-    return [dict(row) for row in rows]
+    return [format_movie_row(row) for row in rows]
 
 @app.get("/movies/debug-db")
 def debug_db():
@@ -1021,7 +1093,7 @@ def debug_db():
 def get_movie(movie_id: str, db=Depends(get_db)):
     cursor = get_cursor(db)
     cursor.execute(
-        f"SELECT id, name, genre, language, price, seats_available, screen_no, image_url, age_rating, duration, screening_format "
+        f"SELECT id, name, genre, language, price, seats_available, screen_no, image_url, age_rating, duration, screening_format, blocked_seats "
         f"FROM movies WHERE id = {PH}",
         (movie_id,)
     )
@@ -1029,7 +1101,7 @@ def get_movie(movie_id: str, db=Depends(get_db)):
     if not row:
         raise HTTPException(status_code=404, detail="Movie not found")
 
-    movie_dict = dict(row)
+    movie_dict = format_movie_row(row)
 
     try:
         from recommender.recommendation_engine import get_recommendations
@@ -1043,6 +1115,7 @@ def get_movie(movie_id: str, db=Depends(get_db)):
 # 3. Add movie
 @app.post("/movies", response_model=MovieResponse, status_code=status.HTTP_201_CREATED)
 def add_movie(movie: MovieCreate, db=Depends(get_db)):
+    import json
     cursor = get_cursor(db)
     cursor.execute(f"SELECT id FROM movies WHERE id = {PH}", (movie.id,))
     if cursor.fetchone():
@@ -1052,12 +1125,16 @@ def add_movie(movie: MovieCreate, db=Depends(get_db)):
         movie_duration = (movie.duration or "2h 30m").strip()
         movie_format = (movie.screening_format or "2D").strip()
         seats_capacity = normalize_seat_capacity(movie.seats_available, movie_format)
+        valid_seat_set = set(get_seat_names(seats_capacity, movie_format))
+        cleaned_blocked = normalize_blocked_seats_list(movie.blocked_seats, valid_seat_set)
+        blocked_json = json.dumps(cleaned_blocked)
+
         cursor.execute(
-            f"INSERT INTO movies(id, name, genre, language, price, seats_available, screen_no, image_url, age_rating, duration, screening_format) "
-            f"VALUES ({PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH})",
+            f"INSERT INTO movies(id, name, genre, language, price, seats_available, screen_no, image_url, age_rating, duration, screening_format, blocked_seats) "
+            f"VALUES ({PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH}, {PH})",
             (movie.id, movie.name, movie.genre, movie.language,
              movie.price, seats_capacity, movie.screen_no, movie.image_url, movie.age_rating,
-             movie_duration, movie_format)
+             movie_duration, movie_format, blocked_json)
         )
         db.commit()
 
@@ -1084,12 +1161,15 @@ def add_movie(movie: MovieCreate, db=Depends(get_db)):
 
     # Return MovieResponse
     movie_dict = movie.model_dump()
+    movie_dict["seats_available"] = seats_capacity
+    movie_dict["blocked_seats"] = cleaned_blocked
     movie_dict["recommendations"] = []
     return movie_dict
 
 # 3.1 Update movie
 @app.put("/movies/{movie_id}", response_model=MovieResponse)
 def update_movie(movie_id: str, movie_update: MovieUpdate, db=Depends(get_db)):
+    import json
     cursor = get_cursor(db)
     cursor.execute(f"SELECT * FROM movies WHERE id = {PH}", (movie_id,))
     existing = cursor.fetchone()
@@ -1108,12 +1188,27 @@ def update_movie(movie_id: str, movie_update: MovieUpdate, db=Depends(get_db)):
     new_rating = movie_update.age_rating if movie_update.age_rating is not None else current.get("age_rating", "U")
     new_duration = movie_update.duration if movie_update.duration is not None else current.get("duration", "2h 30m")
 
+    valid_seat_set = set(get_seat_names(new_seats, new_format))
+    raw_blocked = movie_update.blocked_seats if movie_update.blocked_seats is not None else parse_blocked_seats_json(current.get("blocked_seats"))
+    cleaned_blocked = normalize_blocked_seats_list(raw_blocked, valid_seat_set)
+
+    # Prevent blocking seats that already have active customer bookings
+    active_booked = get_active_booked_seats_for_movie(cursor, movie_id)
+    conflict_seats = sorted(set(cleaned_blocked) & active_booked)
+    if conflict_seats:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot block seat(s) {', '.join(conflict_seats)} because they already have active customer bookings."
+        )
+
+    blocked_json = json.dumps(cleaned_blocked)
+
     try:
         cursor.execute(
             f"UPDATE movies SET name = {PH}, genre = {PH}, language = {PH}, price = {PH}, seats_available = {PH}, "
-            f"screen_no = {PH}, image_url = {PH}, age_rating = {PH}, duration = {PH}, screening_format = {PH} "
+            f"screen_no = {PH}, image_url = {PH}, age_rating = {PH}, duration = {PH}, screening_format = {PH}, blocked_seats = {PH} "
             f"WHERE id = {PH}",
-            (new_name, new_genre, new_lang, new_price, new_seats, new_screen, new_image, new_rating, new_duration, new_format, movie_id)
+            (new_name, new_genre, new_lang, new_price, new_seats, new_screen, new_image, new_rating, new_duration, new_format, blocked_json, movie_id)
         )
         db.commit()
 
@@ -1128,18 +1223,65 @@ def update_movie(movie_id: str, movie_update: MovieUpdate, db=Depends(get_db)):
         raise HTTPException(status_code=500, detail=f"Database error while updating movie: {e}")
 
     cursor.execute(
-        f"SELECT id, name, genre, language, price, seats_available, screen_no, image_url, age_rating, duration, screening_format "
+        f"SELECT id, name, genre, language, price, seats_available, screen_no, image_url, age_rating, duration, screening_format, blocked_seats "
         f"FROM movies WHERE id = {PH}",
         (movie_id,)
     )
     row = cursor.fetchone()
-    res_dict = dict(row)
+    res_dict = format_movie_row(row)
     try:
         from recommender.recommendation_engine import get_recommendations
         res_dict["recommendations"] = get_recommendations(res_dict["name"], top_n=3)
     except Exception:
         res_dict["recommendations"] = []
     return res_dict
+
+# 3.2 Dedicated endpoint for Admin to block or release/cancel blocked seats
+@app.put("/movies/{movie_id}/blocked-seats")
+def update_movie_blocked_seats(movie_id: str, request: BlockedSeatsUpdateRequest, db=Depends(get_db)):
+    import json
+    cursor = get_cursor(db)
+    cursor.execute(f"SELECT id, seats_available, screening_format FROM movies WHERE id = {PH}", (movie_id,))
+    row = cursor.fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Movie not found")
+
+    fmt = row["screening_format"] if isinstance(row, dict) else row[2]
+    cap = row["seats_available"] if isinstance(row, dict) else row[1]
+    valid_seat_set = set(get_seat_names(cap, fmt))
+    cleaned_blocked = normalize_blocked_seats_list(request.blocked_seats, valid_seat_set)
+
+    # Prevent blocking seats already reserved by customers
+    active_booked = get_active_booked_seats_for_movie(cursor, movie_id)
+    conflict_seats = sorted(set(cleaned_blocked) & active_booked)
+    if conflict_seats:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot block seat(s) {', '.join(conflict_seats)} because they already have active customer bookings."
+        )
+
+    try:
+        cursor.execute(
+            f"UPDATE movies SET blocked_seats = {PH} WHERE id = {PH}",
+            (json.dumps(cleaned_blocked), movie_id)
+        )
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Database error updating blocked seats: {e}")
+
+    return {"message": "Blocked seats updated successfully", "movie_id": movie_id, "blocked_seats": cleaned_blocked}
+
+# 3.3 List active customer-booked seats across a movie's showtimes (for Admin layout conflict checks)
+@app.get("/movies/{movie_id}/booked-seats")
+def get_movie_booked_seats(movie_id: str, db=Depends(get_db)):
+    cleanup_expired_bookings(db)
+    cursor = get_cursor(db)
+    cursor.execute(f"SELECT id FROM movies WHERE id = {PH}", (movie_id,))
+    if not cursor.fetchone():
+        raise HTTPException(status_code=404, detail="Movie not found")
+    booked = sorted(get_active_booked_seats_for_movie(cursor, movie_id))
+    return {"movie_id": movie_id, "booked_seats": booked}
 
 # 4. Delete movie
 @app.delete("/movies/{movie_id}")
@@ -1250,7 +1392,7 @@ def get_showtime_seats(showtime_id: int, db=Depends(get_db)):
 
     # Fetch showtime and movie information
     cursor.execute(
-        f"SELECT s.id as showtime_id, s.movie_id, s.show_date, s.show_time, m.seats_available, m.price, m.name as movie_name, m.screening_format "
+        f"SELECT s.id as showtime_id, s.movie_id, s.show_date, s.show_time, m.seats_available, m.price, m.name as movie_name, m.screening_format, m.blocked_seats "
         f"FROM showtimes s JOIN movies m ON s.movie_id = m.id WHERE s.id = {PH}",
         (showtime_id,)
     )
@@ -1265,12 +1407,16 @@ def get_showtime_seats(showtime_id: int, db=Depends(get_db)):
     show_time = row["show_time"]
 
     seat_names = get_seat_names(seat_count, fmt)
+    valid_seat_set = set(seat_names)
+    blocked_list = normalize_blocked_seats_list(parse_blocked_seats_json(row.get("blocked_seats") if isinstance(row, dict) else row["blocked_seats"]), valid_seat_set)
+    blocked_set = set(blocked_list)
 
     cursor.execute(f"SELECT seat_no FROM booked_seats WHERE showtime_id = {PH}", (showtime_id,))
     booked_rows = cursor.fetchall()
     booked_seats = {r["seat_no"] for r in booked_rows}
 
     seat_map = {seat: (seat in booked_seats) for seat in seat_names}
+    unavailable_count = len(booked_seats | blocked_set)
 
     return {
         "showtime_id": showtime_id,
@@ -1281,7 +1427,9 @@ def get_showtime_seats(showtime_id: int, db=Depends(get_db)):
         "show_time": show_time,
         "total_seats": seat_count,
         "booked_count": len(booked_seats),
-        "available_count": seat_count - len(booked_seats),
+        "blocked_count": len(blocked_list),
+        "available_count": max(0, seat_count - unavailable_count),
+        "blocked_seats": blocked_list,
         "seats": seat_map
     }
 
@@ -1310,7 +1458,7 @@ def book_seats(showtime_id: int, request: BookSeatsRequest, db=Depends(get_db)):
     cursor = get_cursor(db)
 
     cursor.execute(
-        f"SELECT s.movie_id, m.seats_available, m.screening_format "
+        f"SELECT s.movie_id, m.seats_available, m.screening_format, m.blocked_seats "
         f"FROM showtimes s JOIN movies m ON s.movie_id = m.id WHERE s.id = {PH}",
         (showtime_id,)
     )
@@ -1322,6 +1470,7 @@ def book_seats(showtime_id: int, request: BookSeatsRequest, db=Depends(get_db)):
     fmt = row.get("screening_format") if isinstance(row, dict) else row["screening_format"]
     seat_count = normalize_seat_capacity(row["seats_available"], fmt)
     valid_seats = set(get_seat_names(seat_count, fmt))
+    blocked_set = set(normalize_blocked_seats_list(parse_blocked_seats_json(row.get("blocked_seats") if isinstance(row, dict) else row["blocked_seats"]), valid_seats))
 
     requested_seats = []
     for item in request.seats:
@@ -1343,6 +1492,8 @@ def book_seats(showtime_id: int, request: BookSeatsRequest, db=Depends(get_db)):
     for seat in requested_seats:
         if seat not in valid_seats:
             raise HTTPException(status_code=400, detail=f"Seat {seat} is not valid for this movie")
+        if seat in blocked_set:
+            raise HTTPException(status_code=400, detail=f"Seat {seat} is blocked by theatre management and cannot be booked")
 
     cursor.execute(f"SELECT seat_no FROM booked_seats WHERE showtime_id = {PH}", (showtime_id,))
     already_booked = {r["seat_no"] for r in cursor.fetchall()}

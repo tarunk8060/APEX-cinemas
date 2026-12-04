@@ -376,6 +376,76 @@ for uname_input, pwd_input, expected_db_name in admin_credentials_cases:
     res = main.login_admin(req)
     check(f"Admin login '{uname_input}' resolves to '{expected_db_name}'", res["username"] == expected_db_name and "role" in res)
 
+# ─────────────────────────────────────────────────────────────────
+# 9. ADMIN SEAT BLOCKING & EXPLICIT RELEASE TESTS
+# ─────────────────────────────────────────────────────────────────
+print("\n[SECTION 9] ADMIN SEAT BLOCKING & EXPLICIT RELEASE TESTS")
+
+db_gen9 = main.get_db()
+db9 = next(db_gen9)
+block_mov_id = f"MOV_BLK_{int(time.time())}"
+try:
+    blk_movie = main.MovieCreate(
+        id=block_mov_id,
+        name="Blocked Seat Test Film",
+        genre="Thriller",
+        language="English",
+        price=250,
+        seats_available=144,
+        screen_no="AUDI 7",
+        screening_format="IMAX",
+        duration="2h 15m",
+        blocked_seats=["C5", "C6", "c5"]
+    )
+    created_blk = main.add_movie(blk_movie, db9)
+    check("add_movie deduplicates & persists blocked_seats", created_blk["blocked_seats"] == ["C5", "C6"], str(created_blk["blocked_seats"]))
+
+    sts_blk = main.get_movie_showtimes(block_mov_id, db9)
+    first_st_id = sts_blk[0]["id"]
+    seat_map_res = main.get_showtime_seats(first_st_id, db9)
+    check("get_showtime_seats includes blocked_seats", seat_map_res["blocked_seats"] == ["C5", "C6"])
+    check("available_count deducts blocked seats", seat_map_res["available_count"] == seat_map_res["total_seats"] - 2)
+
+    # Customer tries to book blocked seat C5 -> rejected 400
+    blocked_book_err = False
+    try:
+        main.book_seats(first_st_id, main.BookSeatsRequest(user_name="TestBuyer", user_id="U999", seats=["C5"]), db9)
+    except main.HTTPException as e:
+        blocked_book_err = (e.status_code == 400 and "blocked" in e.detail.lower())
+    check("Booking admin-blocked seat C5 rejected with 400", blocked_book_err)
+
+    # Customer books unblocked seat B1 -> succeeds
+    ok_book = main.book_seats(first_st_id, main.BookSeatsRequest(user_name="TestBuyer", user_id="U999", seats=["B1"]), db9)
+    check("Booking unblocked seat B1 succeeds while C5/C6 stay blocked", "B1" in ok_book["booked_seats"])
+
+    # Admin tries to block customer-booked seat B1 -> rejected 400
+    conflict_blk_err = False
+    try:
+        main.update_movie_blocked_seats(block_mov_id, main.BlockedSeatsUpdateRequest(blocked_seats=["C5", "C6", "B1"]), db9)
+    except main.HTTPException as e:
+        conflict_blk_err = (e.status_code == 400 and "B1" in e.detail)
+    check("Admin blocking already-booked customer seat B1 rejected with 400", conflict_blk_err)
+
+    # Admin explicitly releases C5 (cancels C5 block, keeps C6 blocked)
+    rel_res = main.update_movie_blocked_seats(block_mov_id, main.BlockedSeatsUpdateRequest(blocked_seats=["C6"]), db9)
+    check("Admin releases C5 while keeping C6 blocked", rel_res["blocked_seats"] == ["C6"])
+
+    # Now customer can book released seat C5!
+    rebook_res = main.book_seats(first_st_id, main.BookSeatsRequest(user_name="TestBuyer2", user_id="U998", seats=["C5"]), db9)
+    check("Released seat C5 is immediately bookable by customers", "C5" in rebook_res["booked_seats"])
+
+    # Admin releases remaining blocked seat C6
+    rel_all = main.update_movie_blocked_seats(block_mov_id, main.BlockedSeatsUpdateRequest(blocked_seats=[]), db9)
+    check("Admin releases all blocked seats", rel_all["blocked_seats"] == [])
+
+    # Cleanup test movie
+    main.delete_movie(block_mov_id, db9)
+finally:
+    try:
+        next(db_gen9)
+    except StopIteration:
+        pass
+
 print("\n" + "=" * 70)
 print(f"  TEST SUMMARY: {TESTS_PASSED} PASSED | {TESTS_FAILED} FAILED")
 print("=" * 70)

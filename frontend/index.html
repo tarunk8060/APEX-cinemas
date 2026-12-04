@@ -16,7 +16,7 @@
         rel="stylesheet">
     <!-- FontAwesome for cinematic iconography -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=21">
+    <link rel="stylesheet" href="style.css?v=22">
 </head>
 
 <body class="dark-theme">
@@ -286,6 +286,10 @@
                                 <span class="legend-box seat-your-booking"></span>
                                 <span>Your Seat</span>
                             </div>
+                            <div class="legend-item">
+                                <span class="legend-box seat-blocked-legend"></span>
+                                <span>Blocked</span>
+                            </div>
                             <div class="legend-item legend-item-elite">
                                 <span class="legend-box seat-elite-legend"></span>
                                 <span>Elite (Midnight Blue)</span>
@@ -527,6 +531,12 @@
                                 <input type="number" id="admin-movie-seats"
                                     placeholder="Total Seats Capacity (e.g. 144 for IMAX/4DX/Dolby, 100 or 204 for 2D/3D)" min="10" required>
                                 <small id="admin-imax-seats-hint" class="admin-form-hint hidden"><i class="fa-solid fa-wand-magic-sparkles"></i> IMAX / 4DX / Dolby / P[XL] constant capacity: 144 seats (Row A: 24 Elite + 6 rows × 20 seats)</small>
+                                <div id="admin-live-seat-summary-bar" class="admin-live-seat-summary hidden">
+                                    <span id="admin-live-seat-summary-text"></span>
+                                    <button type="button" class="admin-scroll-preview-btn" onclick="scrollToAdminSeatPreview()">
+                                        <i class="fa-solid fa-ban"></i> Block / Release Seats
+                                    </button>
+                                </div>
                             </div>
                             <div class="form-group">
                                 <label class="admin-form-label" for="admin-movie-screen">Auditorium / Hall Number</label>
@@ -617,6 +627,84 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- Full-Width Dynamic Seating Layout Preview & Admin Seat Blocking Manager -->
+                    <div id="admin-live-layout-panel" class="admin-card glass-panel admin-fullwidth-card">
+                        <div class="panel-accent-bar accent-purple"></div>
+                        <div class="admin-preview-header">
+                            <div>
+                                <h3 class="panel-title" style="margin-bottom: 4px;">
+                                    <i class="fa-solid fa-table-cells"></i> Live Seating Layout &amp; Seat Blocking Manager
+                                </h3>
+                                <p id="admin-preview-subtitle" class="panel-subtitle">
+                                    Enter seat capacity (10–420) and Screening Format above to preview the live auditorium layout. Click seats to block or release them.
+                                </p>
+                            </div>
+                            <div class="admin-preview-actions">
+                                <span id="admin-blocked-count-badge" class="admin-blocked-badge">
+                                    <i class="fa-solid fa-ban"></i> Blocked: 0
+                                </span>
+                                <button type="button" id="admin-release-all-blocked-btn" class="btn btn-secondary btn-sm" onclick="clearAllAdminBlockedSeats()" disabled>
+                                    <i class="fa-solid fa-unlock"></i> Release All Blocked
+                                </button>
+                                <button type="button" id="admin-save-blocked-btn" class="btn btn-success btn-sm hidden" onclick="saveAdminBlockedSeatsDirect()">
+                                    <i class="fa-solid fa-floppy-disk"></i> Save Blocked Seats
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="admin-blocked-chips-row" class="admin-blocked-chips-row hidden"></div>
+
+                        <div id="admin-preview-empty-state" class="admin-preview-empty">
+                            <i class="fa-solid fa-chair"></i>
+                            <p>Type a seat count in <strong>Total Seats Capacity</strong> (e.g. <code>60</code>, <code>132</code>, <code>144</code>) to preview the live seat layout and block/unblock seats.</p>
+                        </div>
+
+                        <div id="admin-preview-grid-wrapper" class="hidden">
+                            <div class="seat-map-scroll-container" id="admin-seat-scroll-container">
+                                <div class="seat-map-stage">
+                                    <div id="admin-screen-top" class="cinema-screen-container cinema-screen-top hidden">
+                                        <div class="screen-curve-wrapper">
+                                            <div class="screen-glow-beam"></div>
+                                            <div class="screen-curved-bar"></div>
+                                        </div>
+                                        <p class="screen-label"><i class="fa-solid fa-film"></i> SCREEN THIS WAY</p>
+                                    </div>
+
+                                    <div id="admin-seat-preview-grid" class="seat-layout-grid">
+                                        <!-- Dynamically rendered via app.js -->
+                                    </div>
+
+                                    <div id="admin-screen-bottom" class="cinema-screen-container cinema-screen-bottom hidden">
+                                        <div class="screen-curve-wrapper">
+                                            <div class="screen-glow-beam"></div>
+                                            <div class="screen-curved-bar"></div>
+                                        </div>
+                                        <p class="screen-label"><i class="fa-solid fa-film"></i> SCREEN THIS WAY</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="legend-panel" style="margin-top: 14px;">
+                                <div class="legend-item">
+                                    <span class="legend-box seat-available"></span>
+                                    <span>Available (Click to Block)</span>
+                                </div>
+                                <div class="legend-item">
+                                    <span class="legend-box seat-blocked-legend"></span>
+                                    <span>Blocked by Admin (Click to Release)</span>
+                                </div>
+                                <div class="legend-item">
+                                    <span class="legend-box seat-booked"></span>
+                                    <span>Customer Reserved (Locked)</span>
+                                </div>
+                                <div class="legend-item legend-item-elite">
+                                    <span class="legend-box seat-elite-legend"></span>
+                                    <span>Elite (Row A)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Section B: Dedicated Admins Management (Visible ONLY to Tarun) -->
@@ -676,7 +764,6 @@
                         </div>
                     </div>
                 </div>
-            </section>
             </section>
 
         </main>
@@ -789,7 +876,7 @@
         </div>
     </div>
 
-    <script src="app.js?v=21"></script>
+    <script src="app.js?v=22"></script>
 </body>
 
 </html>

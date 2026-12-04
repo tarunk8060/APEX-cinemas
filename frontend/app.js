@@ -14,6 +14,8 @@ const state = {
     cancelMoviePrice: 0,
     userBookedSeatsForCancel: [],
     seatsSelectedForCancel: [],
+    adminBlockedSeats: [],
+    adminCustomerBookedSeats: [],
 };
 
 const BASE_URL = (() => {
@@ -814,6 +816,7 @@ async function selectShowtime(showtimeId) {
 
         const seatData = await apiRequest(`/showtimes/${showtimeId}/seats`);
         state.bookedSeats = seatData.seats; // seat_no -> boolean (true: booked, false: available)
+        const blockedSet = new Set(Array.isArray(seatData.blocked_seats) ? seatData.blocked_seats : []);
 
         // Fetch bookings to know who booked what (for color-coding)
         const allBookings = await apiRequest('/bookings');
@@ -827,7 +830,13 @@ async function selectShowtime(showtimeId) {
         const seatStatesMap = {};
         for (const seatNo in state.bookedSeats) {
             const isBooked = state.bookedSeats[seatNo];
-            seatStatesMap[seatNo] = isBooked ? (userSeatMappings[seatNo] || 'Anonymous') : null;
+            if (isBooked) {
+                seatStatesMap[seatNo] = userSeatMappings[seatNo] || 'Anonymous';
+            } else if (blockedSet.has(seatNo)) {
+                seatStatesMap[seatNo] = 'BLOCKED_BY_ADMIN';
+            } else {
+                seatStatesMap[seatNo] = null;
+            }
         }
 
         renderSeatGrid(state.selectedMovie.seats_available, seatStatesMap);
@@ -871,7 +880,13 @@ function createSeatButton(seatNo, seatNum, bookedById, isElite = false) {
     const isBooked = bookedById !== null && bookedById !== undefined;
     const isBookedByMe = isBooked && state.currentUser && (bookedById === state.currentUser.id);
 
-    if (isBooked) {
+    if (bookedById === 'BLOCKED_BY_ADMIN') {
+        seatBtn.classList.add('seat-blocked', 'user-locked');
+        seatBtn.innerHTML = '<i class="fa-solid fa-ban"></i>';
+        seatBtn.title = `Seat ${seatNo} (Blocked by Theatre Management)`;
+        seatBtn.setAttribute('aria-label', `Seat ${seatNo}, blocked`);
+        seatBtn.disabled = true;
+    } else if (isBooked) {
         if (isBookedByMe) {
             seatBtn.classList.add('your-booking');
             seatBtn.title = `Seat ${seatNo} (Your Reservation)`;
@@ -930,9 +945,9 @@ function isImaxTypeFormat(movie) {
     return ['IMAX', '4DX', 'DOLBY', 'P[XL]', 'PXL'].some(k => fmt.includes(k) || scr.includes(k));
 }
 
-function buildCinemaSeatGrid(gridContainer, screenTop, screenBottom, totalSeats, seatStatesMap, btnFactory) {
-    const isPremiumFormat = isImaxTypeFormat(state.selectedMovie);
-    totalSeats = getNormalizedTotalSeats(totalSeats, state.selectedMovie);
+function buildCinemaSeatGrid(gridContainer, screenTop, screenBottom, totalSeats, seatStatesMap, btnFactory, movieObj = state.selectedMovie) {
+    const isPremiumFormat = isImaxTypeFormat(movieObj);
+    totalSeats = getNormalizedTotalSeats(totalSeats, movieObj);
     gridContainer.innerHTML = '';
 
     const isWide = totalSeats > 100 || isPremiumFormat;
@@ -1492,10 +1507,14 @@ async function startCancellation(showtimeId, seats) {
 
         updateCancellationDisplay();
 
+        state.selectedMovie = movie;
+
         // Build Seat States Map:
         // user_booked -> current user's seat
         // others_booked -> other user's seat
+        // blocked -> blocked by admin
         // null -> free seat
+        const blockedSet = new Set(Array.isArray(seatData.blocked_seats) ? seatData.blocked_seats : []);
         const seatStatesMap = {};
         for (const seatNo in seatData.seats) {
             const isBooked = seatData.seats[seatNo];
@@ -1505,6 +1524,8 @@ async function startCancellation(showtimeId, seats) {
                 } else {
                     seatStatesMap[seatNo] = 'others_booked';
                 }
+            } else if (blockedSet.has(seatNo)) {
+                seatStatesMap[seatNo] = 'blocked';
             } else {
                 seatStatesMap[seatNo] = null;
             }
@@ -1554,6 +1575,12 @@ function createCancelSeatButton(seatNo, seatNum, stateVal, isElite = false) {
         seatBtn.disabled = true;
         seatBtn.title = `Seat ${seatNo} (Reserved by someone else)`;
         seatBtn.setAttribute('aria-label', `Seat ${seatNo}, reserved`);
+    } else if (stateVal === 'blocked') {
+        seatBtn.classList.add('seat-blocked', 'user-locked');
+        seatBtn.innerHTML = '<i class="fa-solid fa-ban"></i>';
+        seatBtn.disabled = true;
+        seatBtn.title = `Seat ${seatNo} (Blocked by Theatre Management)`;
+        seatBtn.setAttribute('aria-label', `Seat ${seatNo}, blocked`);
     } else {
         seatBtn.classList.add('seat-available');
         seatBtn.style.opacity = '0.2';
@@ -1805,13 +1832,20 @@ async function loadAdminPanel() {
             if (/^\d+$/.test(audi)) audi = `AUDI ${audi}`;
             const fmt = (movie.screening_format || '2D').trim();
             const screenDisplay = audi.includes('|') ? audi : `${audi} | ${fmt}`;
+            const blockedCount = Array.isArray(movie.blocked_seats) ? movie.blocked_seats.length : 0;
+            const blockedTag = blockedCount > 0
+                ? `<span class="admin-blocked-count-tag"><i class="fa-solid fa-ban"></i> ${blockedCount} Blocked</span>`
+                : '';
 
             row.innerHTML = `
                 <div class="admin-movie-info">
-                    <h4>${escapeHTML(movie.name)}</h4>
+                    <h4>${escapeHTML(movie.name)} ${blockedTag}</h4>
                     <p>ID: ${movie.id} | ${escapeHTML(screenDisplay)} | Duration: ${escapeHTML(movie.duration || '2h 30m')} | Price: ₹${movie.price} | Seats: ${movie.seats_available}</p>
                 </div>
-                <div class="admin-movie-actions" style="display: flex; gap: 8px;">
+                <div class="admin-movie-actions" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button class="btn btn-secondary btn-sm" onclick="openAdminSeatBlocking('${movie.id}')" title="Block / Release Seats">
+                        <i class="fa-solid fa-ban"></i> Block Seats
+                    </button>
                     <button class="btn btn-secondary btn-sm" onclick="editMovie('${movie.id}')" title="Edit Movie">
                         <i class="fa-solid fa-pen-to-square"></i> Edit
                     </button>
@@ -1962,11 +1996,13 @@ function deleteAdminUser(username) {
     });
 }
 
-function editMovie(movieId) {
+async function editMovie(movieId, focusPreview = false) {
     const movie = state.movies.find(m => m.id === movieId);
     if (!movie) return;
 
     state.editingMovieId = movieId;
+    state.adminBlockedSeats = sortSeatCodesNaturally(Array.isArray(movie.blocked_seats) ? movie.blocked_seats : []);
+    state.adminCustomerBookedSeats = [];
 
     document.getElementById('admin-movie-id').value = movie.id;
     document.getElementById('admin-movie-id').disabled = true;
@@ -1995,12 +2031,31 @@ function editMovie(movieId) {
     const cancelBtn = document.getElementById('admin-movie-cancel-btn');
     if (cancelBtn) cancelBtn.classList.remove('hidden');
 
-    const formEl = document.getElementById('admin-movie-form');
-    if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    try {
+        const res = await apiRequest(`/movies/${encodeURIComponent(movieId)}/booked-seats`);
+        state.adminCustomerBookedSeats = Array.isArray(res.booked_seats) ? res.booked_seats : [];
+    } catch (err) {
+        state.adminCustomerBookedSeats = [];
+    }
+
+    updateAdminSeatPreview();
+
+    if (focusPreview) {
+        scrollToAdminSeatPreview();
+    } else {
+        const formEl = document.getElementById('admin-movie-form');
+        if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+}
+
+function openAdminSeatBlocking(movieId) {
+    editMovie(movieId, true);
 }
 
 function cancelMovieEdit() {
     state.editingMovieId = null;
+    state.adminBlockedSeats = [];
+    state.adminCustomerBookedSeats = [];
 
     document.getElementById('admin-movie-id').value = '';
     document.getElementById('admin-movie-id').disabled = false;
@@ -2016,6 +2071,9 @@ function cancelMovieEdit() {
     document.getElementById('admin-movie-rating').value = '';
     document.getElementById('admin-movie-timings').value = '';
 
+    const hint = document.getElementById('admin-imax-seats-hint');
+    if (hint) hint.classList.add('hidden');
+
     const formTitle = document.getElementById('admin-movie-form-title');
     if (formTitle) formTitle.innerHTML = `<i class="fa-solid fa-circle-plus"></i> Add New Movie`;
 
@@ -2024,6 +2082,8 @@ function cancelMovieEdit() {
 
     const cancelBtn = document.getElementById('admin-movie-cancel-btn');
     if (cancelBtn) cancelBtn.classList.add('hidden');
+
+    updateAdminSeatPreview();
 }
 
 async function handleNewMovieSubmit(e) {
@@ -2065,7 +2125,8 @@ async function handleNewMovieSubmit(e) {
         duration: durationInput,
         image_url: imageInput,
         age_rating: ratingInput,
-        show_timings: timingsInput
+        show_timings: timingsInput,
+        blocked_seats: state.adminBlockedSeats
     };
 
     try {
@@ -2087,7 +2148,7 @@ async function handleNewMovieSubmit(e) {
         }
 
         await loadCatalog();
-        await loadAdminMoviesList();
+        await loadAdminPanel();
     } catch (err) {
         showToast(err.message, 'error');
     }
@@ -2192,29 +2253,291 @@ function enableSeatMapDragScroll(containerId) {
     });
 }
 
+function sortSeatCodesNaturally(codes) {
+    return [...new Set((codes || []).map(c => String(c).trim().toUpperCase()).filter(Boolean))].sort((a, b) => {
+        const aRow = a.replace(/[0-9]/g, '');
+        const bRow = b.replace(/[0-9]/g, '');
+        const aNum = parseInt(a.replace(/^[A-Z]+/, ''), 10) || 0;
+        const bNum = parseInt(b.replace(/^[A-Z]+/, ''), 10) || 0;
+        if (aRow !== bRow) return aRow.localeCompare(bRow);
+        return aNum - bNum;
+    });
+}
+
+function getValidSeatsForMovie(totalSeats, movieObj) {
+    const isPremium = isImaxTypeFormat(movieObj);
+    const normSeats = getNormalizedTotalSeats(totalSeats, movieObj);
+    const valid = [];
+    if (normSeats <= 0) return valid;
+
+    if (normSeats > 100 || isPremium) {
+        const totalSlots = isPremium ? 24 : 20;
+        const perRowSeats = isPremium ? 20 : 16;
+        const maxRows = isPremium ? 18 : 26;
+        const rowASeats = Math.min(totalSlots, normSeats);
+        for (let c = 1; c <= rowASeats; c++) valid.push(`A${c}`);
+
+        let remaining = normSeats - rowASeats;
+        let r = 1;
+        while (remaining > 0 && r < maxRows) {
+            const letter = getRowLetter(r);
+            const count = Math.min(remaining, perRowSeats);
+            for (let c = 1; c <= count; c++) valid.push(`${letter}${c}`);
+            remaining -= count;
+            r++;
+        }
+    } else {
+        const cols = 10;
+        const totalRows = Math.ceil(normSeats / cols);
+        for (let r = 0; r < totalRows; r++) {
+            const letter = getRowLetter(r);
+            const count = (r === totalRows - 1) ? (normSeats - r * cols) : cols;
+            for (let c = 1; c <= count; c++) valid.push(`${letter}${c}`);
+        }
+    }
+    return valid;
+}
+
+function scrollToAdminSeatPreview() {
+    const panel = document.getElementById('admin-live-layout-panel');
+    if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function createAdminPreviewSeatButton(seatNo, seatNum, stateVal, isElite = false) {
+    const seatBtn = document.createElement('button');
+    seatBtn.type = 'button';
+    seatBtn.className = 'seat';
+    seatBtn.dataset.seatNo = seatNo;
+
+    if (isElite) {
+        seatBtn.classList.add('seat-elite');
+    }
+
+    if (stateVal === 'CUSTOMER_BOOKED') {
+        seatBtn.classList.add('booked');
+        seatBtn.textContent = '✕';
+        seatBtn.disabled = true;
+        seatBtn.title = `Seat ${seatNo} (Booked by customer — cannot block)`;
+        seatBtn.setAttribute('aria-label', `Seat ${seatNo}, customer reserved`);
+    } else if (stateVal === 'ADMIN_BLOCKED') {
+        seatBtn.classList.add('seat-blocked', 'admin-toggleable');
+        seatBtn.innerHTML = '<i class="fa-solid fa-ban"></i>';
+        seatBtn.title = `Seat ${seatNo} Blocked (Click to release / cancel block)`;
+        seatBtn.setAttribute('aria-label', `Seat ${seatNo}, blocked, click to release`);
+        seatBtn.onclick = () => toggleAdminBlockedSeat(seatNo);
+    } else {
+        seatBtn.textContent = seatNum;
+        seatBtn.classList.add('admin-toggleable');
+        seatBtn.title = isElite ? `Seat ${seatNo} Elite (Click to block)` : `Seat ${seatNo} Available (Click to block)`;
+        seatBtn.setAttribute('aria-label', `Seat ${seatNo}, available, click to block`);
+        seatBtn.onclick = () => toggleAdminBlockedSeat(seatNo);
+    }
+
+    return seatBtn;
+}
+
+function toggleAdminBlockedSeat(seatNo) {
+    if (state.adminCustomerBookedSeats.includes(seatNo)) {
+        showToast(`Seat ${seatNo} already has an active customer reservation and cannot be blocked.`, 'error');
+        return;
+    }
+    const idx = state.adminBlockedSeats.indexOf(seatNo);
+    if (idx > -1) {
+        state.adminBlockedSeats.splice(idx, 1);
+    } else {
+        state.adminBlockedSeats.push(seatNo);
+    }
+    state.adminBlockedSeats = sortSeatCodesNaturally(state.adminBlockedSeats);
+    updateAdminSeatPreview();
+}
+
+function clearAllAdminBlockedSeats() {
+    if (state.adminBlockedSeats.length === 0) return;
+    state.adminBlockedSeats = [];
+    updateAdminSeatPreview();
+    if (state.editingMovieId) {
+        showToast('Blocked seats cleared in preview. Click "Save Blocked Seats" or "Update Movie" to release them.', 'info');
+    } else {
+        showToast('All blocked seats released in preview.', 'info');
+    }
+}
+
+async function saveAdminBlockedSeatsDirect() {
+    if (!state.editingMovieId) return;
+    try {
+        const res = await apiRequest(`/movies/${encodeURIComponent(state.editingMovieId)}/blocked-seats`, {
+            method: 'PUT',
+            body: JSON.stringify({ blocked_seats: state.adminBlockedSeats })
+        });
+        state.adminBlockedSeats = sortSeatCodesNaturally(res.blocked_seats || []);
+        const targetMovie = state.movies.find(m => m.id === state.editingMovieId);
+        if (targetMovie) {
+            targetMovie.blocked_seats = [...state.adminBlockedSeats];
+        }
+        showToast(`Saved ${state.adminBlockedSeats.length} blocked seat(s) successfully!`, 'success');
+        await loadCatalog();
+        await loadAdminPanel();
+        updateAdminSeatPreview();
+    } catch (err) {
+        showToast('Failed to save blocked seats: ' + err.message, 'error');
+    }
+}
+
+function updateAdminSeatPreview() {
+    const seatsEl = document.getElementById('admin-movie-seats');
+    const formatEl = document.getElementById('admin-movie-format');
+    const screenEl = document.getElementById('admin-movie-screen');
+    const titleEl = document.getElementById('admin-movie-title');
+
+    const emptyState = document.getElementById('admin-preview-empty-state');
+    const gridWrapper = document.getElementById('admin-preview-grid-wrapper');
+    const gridContainer = document.getElementById('admin-seat-preview-grid');
+    const screenTop = document.getElementById('admin-screen-top');
+    const screenBottom = document.getElementById('admin-screen-bottom');
+    const summaryBar = document.getElementById('admin-live-seat-summary-bar');
+    const summaryText = document.getElementById('admin-live-seat-summary-text');
+    const subtitleEl = document.getElementById('admin-preview-subtitle');
+    const blockedBadge = document.getElementById('admin-blocked-count-badge');
+    const releaseAllBtn = document.getElementById('admin-release-all-blocked-btn');
+    const saveDirectBtn = document.getElementById('admin-save-blocked-btn');
+    const chipsRow = document.getElementById('admin-blocked-chips-row');
+
+    if (!seatsEl || !gridContainer || !emptyState || !gridWrapper) return;
+
+    const rawSeats = parseInt(seatsEl.value, 10);
+    const fmt = (formatEl && formatEl.value) ? formatEl.value.trim() : '2D';
+    const scr = (screenEl && screenEl.value) ? screenEl.value.trim() : '';
+    const title = (titleEl && titleEl.value) ? titleEl.value.trim() : (state.editingMovieId ? 'Selected Movie' : 'New Movie');
+
+    const draftMovie = {
+        name: title || 'New Movie',
+        screening_format: fmt || '2D',
+        screen_no: scr
+    };
+    const isPremium = isImaxTypeFormat(draftMovie);
+    const effectiveInput = (!rawSeats || rawSeats < 10) ? (isPremium ? 144 : 0) : rawSeats;
+
+    if (effectiveInput < 10) {
+        emptyState.classList.remove('hidden');
+        gridWrapper.classList.add('hidden');
+        if (summaryBar) summaryBar.classList.add('hidden');
+        if (subtitleEl) {
+            subtitleEl.textContent = 'Enter seat capacity (10–420) and Screening Format above to preview the live auditorium layout. Click seats to block or release them.';
+        }
+        if (blockedBadge) blockedBadge.innerHTML = `<i class="fa-solid fa-ban"></i> Blocked: ${state.adminBlockedSeats.length}`;
+        if (releaseAllBtn) releaseAllBtn.disabled = (state.adminBlockedSeats.length === 0);
+        if (saveDirectBtn) saveDirectBtn.classList.add('hidden');
+        if (chipsRow) chipsRow.classList.add('hidden');
+        return;
+    }
+
+    const normSeats = getNormalizedTotalSeats(effectiveInput, draftMovie);
+    const validSeats = getValidSeatsForMovie(normSeats, draftMovie);
+    const validSet = new Set(validSeats);
+
+    // Prune any blocked seats that fall outside the resized layout
+    state.adminBlockedSeats = sortSeatCodesNaturally(state.adminBlockedSeats.filter(s => validSet.has(s)));
+
+    const bookedSet = new Set(state.adminCustomerBookedSeats);
+    const blockedSet = new Set(state.adminBlockedSeats);
+    const seatStatesMap = {};
+    validSeats.forEach(s => {
+        if (bookedSet.has(s)) {
+            seatStatesMap[s] = 'CUSTOMER_BOOKED';
+        } else if (blockedSet.has(s)) {
+            seatStatesMap[s] = 'ADMIN_BLOCKED';
+        } else {
+            seatStatesMap[s] = null;
+        }
+    });
+
+    emptyState.classList.add('hidden');
+    gridWrapper.classList.remove('hidden');
+
+    buildCinemaSeatGrid(
+        gridContainer,
+        screenTop,
+        screenBottom,
+        normSeats,
+        seatStatesMap,
+        createAdminPreviewSeatButton,
+        draftMovie
+    );
+
+    const lastSeat = validSeats[validSeats.length - 1] || 'A1';
+    const lastRowLetter = lastSeat.replace(/[0-9]/g, '');
+    let layoutLabel = 'Compact Vertical (5-5, Top Screen)';
+    if (normSeats > 100 || isPremium) {
+        layoutLabel = isPremium ? 'IMAX Layout (3-14-3, Row R max)' : 'Normal Lengthy Layout (4-8-4)';
+    }
+
+    if (summaryBar && summaryText) {
+        summaryBar.classList.remove('hidden');
+        summaryText.innerHTML = `<i class="fa-solid fa-table-cells"></i> ${layoutLabel} &bull; <strong>${normSeats} Seats</strong> (A–${lastRowLetter}) &bull; ${state.adminBlockedSeats.length} Blocked`;
+    }
+
+    if (subtitleEl) {
+        subtitleEl.innerHTML = `<strong>${escapeHTML(draftMovie.name)}</strong> &bull; Format: <strong>${escapeHTML(fmt)}</strong> &bull; ${layoutLabel} &bull; <strong>${normSeats} Seats</strong> (Rows A–${lastRowLetter}). Click seats to block or cancel blocking.`;
+    }
+
+    if (blockedBadge) {
+        blockedBadge.innerHTML = `<i class="fa-solid fa-ban"></i> Blocked: ${state.adminBlockedSeats.length}`;
+    }
+    if (releaseAllBtn) {
+        releaseAllBtn.disabled = (state.adminBlockedSeats.length === 0);
+    }
+    if (saveDirectBtn) {
+        if (state.editingMovieId) {
+            saveDirectBtn.classList.remove('hidden');
+        } else {
+            saveDirectBtn.classList.add('hidden');
+        }
+    }
+
+    if (chipsRow) {
+        if (state.adminBlockedSeats.length > 0) {
+            chipsRow.classList.remove('hidden');
+            chipsRow.innerHTML = '<span style="font-size:11px;font-weight:700;margin-right:4px;">Blocked Seats (click to release):</span>' +
+                state.adminBlockedSeats.map(s =>
+                    `<button type="button" class="admin-blocked-chip" onclick="toggleAdminBlockedSeat('${s}')" title="Release seat ${s}">${s} <i class="fa-solid fa-xmark"></i></button>`
+                ).join('');
+        } else {
+            chipsRow.classList.add('hidden');
+            chipsRow.innerHTML = '';
+        }
+    }
+}
+
 function initAdminFormatCapacityHelper() {
     const formatSelect = document.getElementById('admin-movie-format');
     const seatsInput = document.getElementById('admin-movie-seats');
+    const screenInput = document.getElementById('admin-movie-screen');
+    const titleInput = document.getElementById('admin-movie-title');
     const hint = document.getElementById('admin-imax-seats-hint');
 
     if (!formatSelect || !seatsInput) return;
 
     formatSelect.addEventListener('change', () => {
-        if (isImaxTypeFormat({ screening_format: formatSelect.value })) {
-            if (!seatsInput.value || parseInt(seatsInput.value) <= 100) {
+        if (isImaxTypeFormat({ screening_format: formatSelect.value, screen_no: screenInput ? screenInput.value : '' })) {
+            if (!seatsInput.value || parseInt(seatsInput.value, 10) <= 100) {
                 seatsInput.value = '144'; // Constant IMAX / 4DX / Dolby / P[XL] capacity
             }
             if (hint) hint.classList.remove('hidden');
         } else {
             if (hint) hint.classList.add('hidden');
         }
+        updateAdminSeatPreview();
     });
 
     seatsInput.addEventListener('input', () => {
-        if (isImaxTypeFormat({ screening_format: formatSelect.value }) && hint) {
+        if (isImaxTypeFormat({ screening_format: formatSelect.value, screen_no: screenInput ? screenInput.value : '' }) && hint) {
             hint.classList.remove('hidden');
         }
+        updateAdminSeatPreview();
     });
+
+    if (screenInput) screenInput.addEventListener('input', updateAdminSeatPreview);
+    if (titleInput) titleInput.addEventListener('input', updateAdminSeatPreview);
 }
 
 // Global page load trigger
@@ -2229,6 +2552,7 @@ window.onload = () => {
     // Enable smooth drag-scrolling on seat containers
     enableSeatMapDragScroll('seat-scroll-container');
     enableSeatMapDragScroll('cancel-seat-scroll-container');
+    enableSeatMapDragScroll('admin-seat-scroll-container');
 
     // Attach IMAX format auto-capacity helper on Admin movie creation form
     initAdminFormatCapacityHelper();

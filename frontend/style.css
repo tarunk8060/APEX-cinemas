@@ -3722,3 +3722,217 @@ body.light-theme,
     border-color: #c4b5fd !important;
     color: #5b21b6 !important;
 }
+
+/* -------------------------------------------------------------
+   ADMIN LIVE SEATING PREVIEW & SEAT BLOCKING MANAGER
+   ------------------------------------------------------------- */
+.admin-fullwidth-card {
+    grid-column: 1 / -1;
+}
+
+.admin-live-seat-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 8px;
+    padding: 8px 12px;
+    border-radius: 9px;
+    background: rgba(139, 92, 246, 0.12);
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    font-size: 12px;
+    font-weight: 600;
+    color: #d8b4fe;
+    flex-wrap: wrap;
+}
+
+.admin-scroll-preview-btn {
+    background: rgba(245, 158, 11, 0.18);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fbbf24;
+    padding: 5px 10px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: var(--transition-smooth);
+}
+
+.admin-scroll-preview-btn:hover {
+    background: rgba(245, 158, 11, 0.3);
+    transform: translateY(-1px);
+}
+
+.admin-preview-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.admin-preview-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.admin-blocked-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    color: #fbbf24;
+}
+
+.admin-blocked-chips-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+    padding: 10px 14px;
+    background: rgba(245, 158, 11, 0.06);
+    border: 1px dashed rgba(245, 158, 11, 0.35);
+    border-radius: 10px;
+}
+
+.admin-blocked-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(245, 158, 11, 0.18);
+    border: 1px solid rgba(245, 158, 11, 0.5);
+    color: #fcd34d;
+    cursor: pointer;
+    transition: var(--transition-smooth);
+}
+
+.admin-blocked-chip:hover {
+    background: rgba(239, 68, 68, 0.2);
+    border-color: rgba(239, 68, 68, 0.5);
+    color: #fca5a5;
+}
+
+.admin-preview-empty {
+    padding: 42px 20px;
+    text-align: center;
+    border: 1px dashed var(--border-color);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.02);
+    color: var(--text-secondary);
+}
+
+.admin-preview-empty i {
+    font-size: 30px;
+    color: #8b5cf6;
+    margin-bottom: 10px;
+    display: block;
+}
+
+/* Admin Blocked Seat Styling (Distinct Amber/Warning Lock) */
+.seat.seat-blocked,
+.seat-blocked-legend {
+    background: repeating-linear-gradient(
+        -45deg,
+        rgba(245, 158, 11, 0.22),
+        rgba(245, 158, 11, 0.22) 5px,
+        rgba(120, 53, 15, 0.3) 5px,
+        rgba(120, 53, 15, 0.3) 10px
+    ) !important;
+    border: 1.5px solid #f59e0b !important;
+    color: #fcd34d !important;
+}
+
+.seat.seat-blocked.user-locked {
+    cursor: not-allowed !important;
+    opacity: 0.72;
+}
+
+.seat.seat-blocked.admin-toggleable:hover {
+    transform: scale(1.06);
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.5) !important;
+}
+
+.admin-blocked-count-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    color: #fbbf24;
+    margin-left: 6px;
+}
+
+/* Light Theme Overrides for Admin Seat Blocking & Preview */
+.light-theme .admin-live-seat-summary {
+    background: #f5f3ff !important;
+    border: 1px solid #ddd6fe !important;
+    color: #5b21b6 !important;
+}
+
+.light-theme .admin-scroll-preview-btn {
+    background: #fffbeb !important;
+    border: 1px solid #fcd34d !important;
+    color: #b45309 !important;
+}
+
+.light-theme .admin-blocked-badge {
+    background: #fffbeb !important;
+    border: 1px solid #fcd34d !important;
+    color: #b45309 !important;
+}
+
+.light-theme .admin-blocked-chips-row {
+    background: #fffbeb !important;
+    border: 1px dashed #fbbf24 !important;
+}
+
+.light-theme .admin-blocked-chip {
+    background: #fef3c7 !important;
+    border: 1px solid #f59e0b !important;
+    color: #92400e !important;
+}
+
+.light-theme .admin-preview-empty {
+    background: #edf2f7 !important;
+    border: 1px dashed #cbd5e1 !important;
+    color: #64748b !important;
+}
+
+.light-theme .seat.seat-blocked,
+.light-theme .seat-blocked-legend {
+    background: repeating-linear-gradient(
+        -45deg,
+        #fef3c7,
+        #fef3c7 5px,
+        #fde68a 5px,
+        #fde68a 10px
+    ) !important;
+    border: 1.5px solid #d97706 !important;
+    color: #92400e !important;
+}
+
+.light-theme .admin-blocked-count-tag {
+    background: #fef3c7 !important;
+    border: 1px solid #f59e0b !important;
+    color: #b45309 !important;
+}
