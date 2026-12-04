@@ -252,24 +252,62 @@ function closeMobileNav() {
 }
 
 // -------------------------------------------------------------
+// DEVICE ACCESS GUARD (DESKTOP ONLY FOR ADMIN)
+// -------------------------------------------------------------
+function isMobileOrTablet() {
+    const ua = navigator.userAgent || '';
+    const isMobileOrTabletUA = /Android|webOS|iPhone|iPod|BlackBerry|IEMobile|Opera Mini|iPad|Tablet|PlayBook|Silk/i.test(ua) ||
+        (/Macintosh/i.test(ua) && navigator.maxTouchPoints && navigator.maxTouchPoints > 1);
+    return window.innerWidth <= 1024 || isMobileOrTabletUA;
+}
+
+function enforceDeviceAdminRestrictions() {
+    const restricted = isMobileOrTablet();
+    if (document.body) {
+        document.body.classList.toggle('mobile-tablet-device', restricted);
+    }
+
+    const adminNav = document.getElementById('nav-btn-admin');
+    const mobileAdminNav = document.getElementById('mobile-nav-admin');
+    const canAccessAdmin = !restricted && state.currentUser && state.currentUser.role === 'admin';
+
+    if (adminNav) adminNav.classList.toggle('hidden-admin', !canAccessAdmin);
+    if (mobileAdminNav) mobileAdminNav.classList.toggle('hidden-admin', !canAccessAdmin);
+
+    if (restricted) {
+        switchAuthTab('user');
+        if (state.activeView === 'admin') {
+            if (localStorage.getItem('activeView') === 'admin') {
+                localStorage.setItem('activeView', 'catalog');
+            }
+            showView('catalog');
+        }
+    }
+}
+
+// -------------------------------------------------------------
 // AUTHENTICATION INTERFACES
 // -------------------------------------------------------------
 function switchAuthTab(portal) {
+    if (portal === 'admin' && isMobileOrTablet()) {
+        portal = 'user';
+    }
+
     const tabUser = document.getElementById('tab-btn-user');
     const tabAdmin = document.getElementById('tab-btn-admin');
     const portalUser = document.getElementById('portal-user');
     const portalAdmin = document.getElementById('portal-admin');
 
     if (portal === 'user') {
-        tabUser.classList.add('active');
-        tabAdmin.classList.remove('active');
-        portalUser.classList.add('active');
-        portalAdmin.classList.remove('active');
+        if (tabUser) tabUser.classList.add('active');
+        if (tabAdmin) tabAdmin.classList.remove('active');
+        if (portalUser) portalUser.classList.add('active');
+        if (portalAdmin) portalAdmin.classList.remove('active');
     } else {
-        tabAdmin.classList.add('active');
-        tabUser.classList.remove('active');
-        portalAdmin.classList.add('active');
-        portalUser.classList.remove('active');
+        if (tabAdmin) tabAdmin.classList.add('active');
+        if (tabUser) tabUser.classList.remove('active');
+        if (portalAdmin) portalAdmin.classList.add('active');
+        if (portalUser) portalUser.classList.remove('active');
     }
 }
 
@@ -340,6 +378,12 @@ async function handleUserSignUp(e) {
 
 async function handleAdminSignIn(e) {
     e.preventDefault();
+    if (isMobileOrTablet()) {
+        switchAuthTab('user');
+        showToast('Admin Portal is only accessible on desktop devices.', 'error');
+        return;
+    }
+
     const nameInput = document.getElementById('admin-login-name').value.trim();
     const passInput = document.getElementById('admin-login-pass').value.trim();
 
@@ -374,10 +418,11 @@ function onLoginSuccess() {
     document.getElementById('session-username').textContent = state.currentUser.username;
     document.getElementById('session-role').textContent = `Role: ${state.currentUser.role.toUpperCase()}`;
 
-    // Hide/show admin panel buttons based on role
+    // Hide/show admin panel buttons based on role & desktop device
+    const canAccessAdmin = state.currentUser.role === 'admin' && !isMobileOrTablet();
     const adminNav = document.getElementById('nav-btn-admin');
     const mobileAdminNav = document.getElementById('mobile-nav-admin');
-    if (state.currentUser.role === 'admin') {
+    if (canAccessAdmin) {
         if (adminNav) adminNav.classList.remove('hidden-admin');
         if (mobileAdminNav) mobileAdminNav.classList.remove('hidden-admin');
     } else {
@@ -388,7 +433,7 @@ function onLoginSuccess() {
     // Restore active view or navigate to default
     const savedView = localStorage.getItem('activeView');
     if (savedView) {
-        if (savedView === 'admin' && state.currentUser.role !== 'admin') {
+        if (savedView === 'admin' && !canAccessAdmin) {
             showView('catalog');
         } else if (savedView === 'booking') {
             const savedMovieId = localStorage.getItem('selectedMovieId');
@@ -403,7 +448,7 @@ function onLoginSuccess() {
             showView(savedView);
         }
     } else {
-        if (state.currentUser.role === 'admin') {
+        if (canAccessAdmin) {
             showView('admin');
         } else {
             showView('catalog');
@@ -447,11 +492,18 @@ function handleLogout() {
 // SINGLE PAGE VIEW CONTROLLER
 // -------------------------------------------------------------
 function showView(viewName) {
-    // Role guard — users cannot access admin view
-    if (viewName === 'admin' && (!state.currentUser || state.currentUser.role !== 'admin')) {
-        showToast('Access denied: Admin only.', 'error');
-        showView('catalog');
-        return;
+    // Role & device guard — users and mobile/tablet devices cannot access admin view
+    if (viewName === 'admin') {
+        if (!state.currentUser || state.currentUser.role !== 'admin') {
+            showToast('Access denied: Admin only.', 'error');
+            showView('catalog');
+            return;
+        }
+        if (isMobileOrTablet()) {
+            showToast('Admin panel is not accessible on mobile or tablet devices.', 'error');
+            showView('catalog');
+            return;
+        }
     }
 
     // Reset window scroll position so switching views always starts cleanly at the top
@@ -548,7 +600,7 @@ async function loadCatalog() {
             grid.innerHTML = `
                 <div class="text-center w-full" style="grid-column: 1 / -1; padding: 60px 0;">
                     <p class="subtitle" style="font-size: 16px; margin-bottom: 20px;">No movies are currently showing.</p>
-                    ${state.currentUser && state.currentUser.role === 'admin' ? '<button class="btn btn-primary" onclick="showView(\'admin\')">Go Add Movies</button>' : ''}
+                    ${state.currentUser && state.currentUser.role === 'admin' && !isMobileOrTablet() ? '<button class="btn btn-primary" onclick="showView(\'admin\')">Go Add Movies</button>' : ''}
                 </div>
             `;
             return;
@@ -1010,10 +1062,11 @@ function buildCinemaSeatGrid(gridContainer, screenTop, screenBottom, totalSeats,
         const upperRows = totalRows - 2;
         const sec2Start = isFourSection ? Math.ceil(upperRows / 3) : -1;
         const sec3Start = isFourSection ? Math.ceil((upperRows * 2) / 3) : -1;
+        const imaxWalkwayRow = Math.min(totalRows - 1, Math.floor(totalRows / 2) + 1);
         const basePriceLabel = (movieObj && movieObj.price !== undefined && movieObj.price !== null) ? `₹${movieObj.price}` : 'Standard';
 
         for (let r = 0; r < totalRows; r++) {
-            if (isPremiumFormat && totalRows > 4 && r === Math.floor(totalRows / 2)) {
+            if (isPremiumFormat && totalRows > 4 && r === imaxWalkwayRow) {
                 const walkwayDiv = document.createElement('div');
                 walkwayDiv.className = 'seat-walkway-aisle';
                 walkwayDiv.innerHTML = `
@@ -2641,6 +2694,10 @@ function initAdminFormatCapacityHelper() {
 
 // Global page load trigger
 window.onload = () => {
+    // Enforce desktop-only access rules for Admin Login / Panel on load & resize
+    enforceDeviceAdminRestrictions();
+    window.addEventListener('resize', enforceDeviceAdminRestrictions);
+
     // Restore preferred theme (dark by default or user choice)
     const savedTheme = localStorage.getItem('preferredTheme') || 'dark';
     changeTheme(savedTheme);

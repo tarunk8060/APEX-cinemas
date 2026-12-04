@@ -3954,3 +3954,36 @@ body.light-theme,
     border: 1px solid #f59e0b !important;
     color: #b45309 !important;
 }
+
+/* -------------------------------------------------------------
+   HIDE ADMIN LOGIN & ADMIN PANEL ON MOBILE & TABLET DEVICES
+   ------------------------------------------------------------- */
+@media screen and (max-width: 1024px) {
+    .auth-tabs,
+    #tab-btn-admin,
+    #portal-admin,
+    #nav-btn-admin,
+    #mobile-nav-admin,
+    #view-admin {
+        display: none !important;
+    }
+
+    #portal-user {
+        display: block !important;
+        margin-top: 24px;
+    }
+}
+
+body.mobile-tablet-device .auth-tabs,
+body.mobile-tablet-device #tab-btn-admin,
+body.mobile-tablet-device #portal-admin,
+body.mobile-tablet-device #nav-btn-admin,
+body.mobile-tablet-device #mobile-nav-admin,
+body.mobile-tablet-device #view-admin {
+    display: none !important;
+}
+
+body.mobile-tablet-device #portal-user {
+    display: block !important;
+    margin-top: 24px;
+}
