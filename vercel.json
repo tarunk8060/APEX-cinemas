@@ -9,7 +9,7 @@
       "destination": "/frontend/app.js"
     },
     {
-      "source": "/(movies|bookings|users|admins|showtimes)(.*)",
+      "source": "/(movies|bookings|users|admins|showtimes|carousel)(.*)",
       "destination": "/api/index.py"
     },
     {

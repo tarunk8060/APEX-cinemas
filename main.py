@@ -28,10 +28,20 @@ if USE_POSTGRES:
 
 if not USE_POSTGRES:
     import sqlite3
-    DB_PATH = os.environ.get(
-        "DB_PATH",
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), "movie.db")
-    )
+    import shutil
+    import tempfile
+    _default_db = os.path.join(os.path.dirname(os.path.abspath(__file__)), "movie.db")
+    DB_PATH = os.environ.get("DB_PATH", _default_db)
+    # On read-only serverless filesystems (e.g. Vercel /var/task), copy seed DB into writable temp dir
+    try:
+        _db_dir = os.path.dirname(os.path.abspath(DB_PATH)) or "."
+        if not os.access(_db_dir, os.W_OK):
+            _writable_db = os.path.join(tempfile.gettempdir(), "movie.db")
+            if not os.path.exists(_writable_db) and os.path.exists(DB_PATH):
+                shutil.copy2(DB_PATH, _writable_db)
+            DB_PATH = _writable_db
+    except Exception as _cp_err:
+        print(f"Temp DB copy warning: {_cp_err}")
     PH = "?"           # SQLite placeholder
     print(f"Using SQLite (local): {DB_PATH}")
 
@@ -110,15 +120,75 @@ def parse_showtime_datetime(show_date_str: str, show_time_str: str):
 def lowercase_dict_factory(cursor, row):
     return {col[0].lower(): row[idx] for idx, col in enumerate(cursor.description)}
 
+_db_initialized = False
+
+def _ensure_movies_columns(cursor, conn):
+    """Ensure optional movie columns exist (idempotent safe migration)."""
+    cols_to_add = [
+        ("age_rating", "TEXT DEFAULT 'U'"),
+        ("duration", "TEXT DEFAULT '2h 30m'"),
+        ("screening_format", "TEXT DEFAULT '2D'"),
+        ("blocked_seats", "TEXT DEFAULT '[]'"),
+    ]
+    if USE_POSTGRES:
+        for col_name, col_def in cols_to_add:
+            try:
+                cursor.execute(
+                    "SELECT column_name FROM information_schema.columns WHERE table_name='movies' AND column_name=%s",
+                    (col_name,)
+                )
+                if not cursor.fetchone():
+                    cursor.execute(f"ALTER TABLE movies ADD COLUMN {col_name} {col_def}")
+                    conn.commit()
+            except Exception:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+    else:
+        cursor.execute("PRAGMA table_info(movies)")
+        existing = {col[1].lower() for col in cursor.fetchall()}
+        for col_name, col_def in cols_to_add:
+            if col_name not in existing:
+                try:
+                    cursor.execute(f"ALTER TABLE movies ADD COLUMN {col_name} {col_def}")
+                    conn.commit()
+                except Exception:
+                    pass
+
 def get_db():
-    """FastAPI dependency — yields a DB connection, closes on exit."""
+    """FastAPI dependency — yields a live DB connection, cleans up on exit."""
+    if not _db_initialized:
+        try:
+            init_db()
+        except Exception as _init_err:
+            print(f"Lazy init_db retry error: {_init_err}")
+
     if USE_POSTGRES:
         if pg_pool:
-            conn = pg_pool.getconn()
+            conn = None
             try:
+                conn = pg_pool.getconn()
+                try:
+                    conn.rollback()
+                    with conn.cursor() as ping_cur:
+                        ping_cur.execute("SELECT 1")
+                    conn.commit()
+                except Exception:
+                    try:
+                        pg_pool.putconn(conn, close=True)
+                    except Exception:
+                        pass
+                    conn = pg_pool.getconn()
                 yield conn
             finally:
-                pg_pool.putconn(conn)
+                if conn is not None:
+                    try:
+                        if not conn.closed:
+                            conn.rollback()
+                        pg_pool.putconn(conn, close=bool(conn.closed))
+                    except Exception:
+                        pass
         else:
             conn = psycopg2.connect(DATABASE_URL)
             try:
@@ -245,6 +315,7 @@ DEFAULT_CAROUSEL_IMAGES = [
 ]
 
 def init_db():
+    global _db_initialized
     if USE_POSTGRES:
         conn = psycopg2.connect(DATABASE_URL)
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
@@ -430,6 +501,7 @@ def init_db():
             conn.commit()
 
         conn.close()
+        _db_initialized = True
         print("PostgreSQL tables ready & migrated if needed")
 
     else:
@@ -627,6 +699,7 @@ def init_db():
                 conn.commit()
 
             conn.close()
+            _db_initialized = True
             print("SQLite tables ready & migrated if needed")
         except Exception as e:
             print(f"SQLite migration error: {e}")
@@ -1113,10 +1186,21 @@ def read_favicon_ico():
 @app.get("/movies", response_model=List[MovieResponse])
 def list_movies(db=Depends(get_db)):
     cursor = get_cursor(db)
-    cursor.execute(
-        "SELECT id, name, genre, language, price, seats_available, screen_no, image_url, age_rating, duration, screening_format, blocked_seats FROM movies"
-    )
-    rows = cursor.fetchall()
+    try:
+        cursor.execute(
+            "SELECT id, name, genre, language, price, seats_available, screen_no, image_url, age_rating, duration, screening_format, blocked_seats FROM movies"
+        )
+        rows = cursor.fetchall()
+    except Exception:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        _ensure_movies_columns(cursor, db)
+        cursor.execute(
+            "SELECT id, name, genre, language, price, seats_available, screen_no, image_url, age_rating, duration, screening_format, blocked_seats FROM movies"
+        )
+        rows = cursor.fetchall()
     return [format_movie_row(row) for row in rows]
 
 @app.get("/movies/debug-db")
@@ -1175,12 +1259,25 @@ def debug_db():
 @app.get("/movies/{movie_id}", response_model=MovieResponse)
 def get_movie(movie_id: str, db=Depends(get_db)):
     cursor = get_cursor(db)
-    cursor.execute(
-        f"SELECT id, name, genre, language, price, seats_available, screen_no, image_url, age_rating, duration, screening_format, blocked_seats "
-        f"FROM movies WHERE id = {PH}",
-        (movie_id,)
-    )
-    row = cursor.fetchone()
+    try:
+        cursor.execute(
+            f"SELECT id, name, genre, language, price, seats_available, screen_no, image_url, age_rating, duration, screening_format, blocked_seats "
+            f"FROM movies WHERE id = {PH}",
+            (movie_id,)
+        )
+        row = cursor.fetchone()
+    except Exception:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        _ensure_movies_columns(cursor, db)
+        cursor.execute(
+            f"SELECT id, name, genre, language, price, seats_available, screen_no, image_url, age_rating, duration, screening_format, blocked_seats "
+            f"FROM movies WHERE id = {PH}",
+            (movie_id,)
+        )
+        row = cursor.fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Movie not found")
 
