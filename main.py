@@ -147,7 +147,10 @@ def _ensure_movies_columns(cursor, conn):
                     pass
     else:
         cursor.execute("PRAGMA table_info(movies)")
-        existing = {col[1].lower() for col in cursor.fetchall()}
+        existing = {
+            (col["name"] if isinstance(col, dict) else col[1]).lower()
+            for col in cursor.fetchall()
+        }
         for col_name, col_def in cols_to_add:
             if col_name not in existing:
                 try:
