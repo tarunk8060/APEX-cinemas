@@ -194,26 +194,25 @@ async function apiRequest(endpoint, options = {}) {
 
 // Theme Switcher
 function changeTheme(themeName) {
-    if (themeName === 'light') {
-        document.body.className = 'light-theme';
-    } else {
-        document.body.className = 'dark-theme';
-    }
+    const isLight = themeName === 'light';
+    document.body.classList.toggle('light-theme', isLight);
+    document.body.classList.toggle('dark-theme', !isLight);
+
     const mobileThemeIcon = document.getElementById('mobile-theme-icon');
     if (mobileThemeIcon) {
-        mobileThemeIcon.className = themeName === 'light' ? 'fa-solid fa-moon' : 'fa-solid fa-sun';
+        mobileThemeIcon.className = isLight ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
     }
     const sidebarThemeIcon = document.getElementById('sidebar-theme-icon');
     const sidebarThemeBtn = document.getElementById('sidebar-theme-toggle-btn');
     if (sidebarThemeIcon) {
-        if (themeName === 'light') {
-            sidebarThemeIcon.className = 'fa-solid fa-moon';
+        if (isLight) {
+            sidebarThemeIcon.className = 'fa-solid fa-sun';
             if (sidebarThemeBtn) {
                 sidebarThemeBtn.title = 'Switch to Dark Mode';
                 sidebarThemeBtn.setAttribute('aria-label', 'Switch to Dark Mode');
             }
         } else {
-            sidebarThemeIcon.className = 'fa-solid fa-sun';
+            sidebarThemeIcon.className = 'fa-solid fa-moon';
             if (sidebarThemeBtn) {
                 sidebarThemeBtn.title = 'Switch to Light Mode';
                 sidebarThemeBtn.setAttribute('aria-label', 'Switch to Light Mode');

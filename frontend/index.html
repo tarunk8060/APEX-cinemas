@@ -16,7 +16,7 @@
         rel="stylesheet">
     <!-- FontAwesome for cinematic iconography -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=26">
+    <link rel="stylesheet" href="style.css?v=27">
 </head>
 
 <body class="dark-theme">
@@ -49,9 +49,12 @@
                             <i class="fa-solid fa-user"></i>
                             <input type="text" id="user-login-name" placeholder="Enter Name" required>
                         </div>
-                        <div class="input-group">
+                        <div class="input-group has-pass-toggle">
                             <i class="fa-solid fa-lock"></i>
                             <input type="password" id="user-login-pass" placeholder="Enter Password" required>
+                            <button type="button" class="btn-toggle-pass" onclick="togglePasswordVisibility('user-login-pass')" aria-label="Show or hide password" title="Show/Hide Password">
+                                <i class="fa-solid fa-eye" id="user-login-pass-icon"></i>
+                            </button>
                         </div>
                         <button type="submit" class="btn btn-primary btn-block">Sign In</button>
                     </form>
@@ -69,9 +72,12 @@
                             <i class="fa-solid fa-user-plus"></i>
                             <input type="text" id="user-reg-name" placeholder="Enter Name" required>
                         </div>
-                        <div class="input-group">
+                        <div class="input-group has-pass-toggle">
                             <i class="fa-solid fa-lock"></i>
                             <input type="password" id="user-reg-pass" placeholder="Enter Password" required>
+                            <button type="button" class="btn-toggle-pass" onclick="togglePasswordVisibility('user-reg-pass')" aria-label="Show or hide password" title="Show/Hide Password">
+                                <i class="fa-solid fa-eye" id="user-reg-pass-icon"></i>
+                            </button>
                         </div>
                         <button type="submit" class="btn btn-success btn-block">Create Account & Login</button>
                     </form>
@@ -91,9 +97,12 @@
                             <i class="fa-solid fa-user-shield"></i>
                             <input type="text" id="admin-login-name" placeholder="Admin Username" required>
                         </div>
-                        <div class="input-group">
+                        <div class="input-group has-pass-toggle">
                             <i class="fa-solid fa-key"></i>
                             <input type="password" id="admin-login-pass" placeholder="Admin Password" required>
+                            <button type="button" class="btn-toggle-pass" onclick="togglePasswordVisibility('admin-login-pass')" aria-label="Show or hide password" title="Show/Hide Password">
+                                <i class="fa-solid fa-eye" id="admin-login-pass-icon"></i>
+                            </button>
                         </div>
                         <button type="submit" class="btn btn-primary btn-block">Sign In</button>
                     </form>
@@ -117,7 +126,7 @@
                     <i class="fa-solid fa-sliders"></i>
                 </button>
                 <button class="mobile-theme-btn" onclick="toggleTheme()" title="Toggle Theme" aria-label="Toggle Theme">
-                    <i class="fa-solid fa-circle-half-stroke" id="mobile-theme-icon"></i>
+                    <i class="fa-solid fa-moon" id="mobile-theme-icon"></i>
                 </button>
                 <button class="mobile-menu-toggle" id="mobile-menu-toggle" onclick="toggleMobileNav()" aria-label="Toggle Navigation">
                     <i class="fa-solid fa-bars" id="mobile-menu-icon"></i>
@@ -168,7 +177,7 @@
                         <i class="fa-solid fa-right-from-bracket"></i> <span>Log Out</span>
                     </button>
                     <button id="sidebar-theme-toggle-btn" class="theme-toggle-icon-btn" onclick="toggleTheme()" title="Switch to Light Mode" aria-label="Toggle Theme">
-                        <i class="fa-solid fa-sun" id="sidebar-theme-icon"></i>
+                        <i class="fa-solid fa-moon" id="sidebar-theme-icon"></i>
                     </button>
                 </div>
             </div>
@@ -907,7 +916,7 @@
         </div>
     </div>
 
-    <script src="app.js?v=26"></script>
+    <script src="app.js?v=27"></script>
 </body>
 
 </html>
